@@ -1,0 +1,6 @@
+# 将 tickets.example.com 换成已经解析到服务器的真实域名。
+# Caddy 会自动申请并续期 HTTPS 证书，再把请求转给本机 3000 端口。
+tickets.example.com {
+    encode zstd gzip
+    reverse_proxy 127.0.0.1:3000
+}

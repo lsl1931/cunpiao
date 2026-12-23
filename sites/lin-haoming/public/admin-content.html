@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#202962">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="csrf-token" content="{{CSRF_TOKEN}}">
+    <meta name="admin-username" content="{{USERNAME}}">
+    <title>价目与收款 · 林浩铭的存票小屋</title>
+    <link rel="icon" href="/favicon.png" type="image/png">
+    <link rel="preload" href="/assets/vendor/fonts/fredoka/files/fredoka-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/assets/vendor/fonts/noto-sans-sc-400/fonts.css">
+    <link rel="stylesheet" href="/assets/vendor/fonts/noto-sans-sc-600/fonts.css">
+    <link rel="stylesheet" href="/assets/vendor/fonts/zcool-kuaile-400/fonts.css">
+    <link rel="stylesheet" href="/assets/vendor/fonts/fredoka/fonts.css">
+    <link rel="stylesheet" href="/assets/base.css">
+    <link rel="stylesheet" href="/assets/admin.css">
+    <link rel="stylesheet" href="/assets/admin-content.css">
+    <script src="/assets/admin-content.js" defer></script>
+  </head>
+  <body class="admin-page admin-content-page">
+    <a class="skip-link" href="#admin-main">跳到价目与收款管理</a>
+
+    <header class="admin-header">
+      <div class="admin-header-inner">
+        <a class="admin-brand admin-brand--header" href="/admin" aria-label="林浩铭的存票小屋 管理后台">
+          <span class="admin-brand-mark"><img src="/assets/stickers/xiaoba-avatar.webp" alt=""></span>
+          <span class="admin-brand-name">林浩铭<span>的存票小屋</span></span>
+          <span class="admin-brand-divider" aria-hidden="true"></span>
+          <span class="admin-brand-section">管理后台</span>
+        </a>
+
+        <div class="admin-header-actions">
+          <a class="header-link" href="/" target="_blank" rel="noopener">
+            打开查询页
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6.2 3.2h6.6v6.6M12.4 3.6 3.6 12.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </a>
+          <span class="admin-user">已登录：<strong id="admin-username">{{USERNAME}}</strong></span>
+          <button class="logout-button" id="logout-button" type="button">退出登录</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="admin-main" id="admin-main">
+      <nav class="admin-tabs" aria-label="管理后台功能">
+        <a class="admin-tab" href="/admin">
+          票数记录簿
+        </a>
+        <a class="admin-tab admin-tab--current" href="/admin/content" aria-current="page">
+          价目与收款
+        </a>
+      </nav>
+
+      <header class="page-head content-page-head">
+        <div class="page-head-copy">
+          <p class="page-kicker"><span aria-hidden="true">✦</span> 管理员的小基地 · 内容</p>
+          <h1>价目与收款</h1>
+          <p>整理小八的价目表，上传微信与支付宝收款码。保存后，粉丝在查询页打开对应窗口就能看到最新内容。</p>
+        </div>
+        <button class="btn btn--primary add-button" id="add-price-button" type="button" disabled>
+          <span class="plus-mark" aria-hidden="true"></span>
+          新增价目
+        </button>
+      </header>
+
+      <div class="content-layout">
+        <section class="content-panel price-panel" aria-labelledby="price-admin-heading">
+          <header class="content-panel-head">
+            <div>
+              <p class="content-panel-kicker">小八的价目表</p>
+              <h2 id="price-admin-heading">价目项目</h2>
+              <p class="content-panel-desc">名称、价格和说明会按这里的顺序显示在查询页；可随时调整顺序或改价。</p>
+            </div>
+            <span class="content-count" id="price-count" aria-live="polite">读取中</span>
+          </header>
+          <div class="price-admin-region" id="price-list-region" aria-busy="true">
+            <div class="content-state content-state--loading">
+              <img src="/assets/stickers/xiaoba-avatar.webp" alt="">
+              <p>正在翻开价目表…</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="content-panel qr-panel" aria-labelledby="qr-admin-heading">
+          <header class="content-panel-head">
+            <div>
+              <p class="content-panel-kicker">扫码支持小屋</p>
+              <h2 id="qr-admin-heading">微信 / 支付宝收款码</h2>
+              <p class="content-panel-desc">上传后只用于展示，不会自动确认到账。请使用清晰、有效的收款原图。</p>
+            </div>
+          </header>
+
+          <div class="qr-cards" id="qr-cards">
+            <article class="qr-card qr-card--wechat" data-provider="wechat" aria-labelledby="qr-title-wechat">
+              <div class="qr-preview is-empty" id="qr-preview-wechat">
+                <img src="/assets/stickers/xiaoba-avatar.webp" alt="">
+              </div>
+              <div class="qr-card-copy">
+                <header class="qr-card-head">
+                  <span class="qr-channel-badge" aria-hidden="true">微</span>
+                  <span>
+                    <h3 id="qr-title-wechat">微信支付</h3>
+                    <p class="qr-meta" id="qr-meta-wechat">读取中…</p>
+                  </span>
+                </header>
+                <div class="qr-card-actions">
+                  <button class="btn btn--primary qr-upload-button" id="qr-upload-wechat" type="button" disabled>
+                    <span>上传收款码</span>
+                  </button>
+                  <button class="btn btn--ghost qr-delete-button" id="qr-delete-wechat" type="button" hidden>删除</button>
+                  <input class="sr-only" id="qr-file-wechat" type="file" accept="image/png,image/jpeg,image/webp" tabindex="-1" aria-hidden="true">
+                </div>
+              </div>
+            </article>
+
+            <article class="qr-card qr-card--alipay" data-provider="alipay" aria-labelledby="qr-title-alipay">
+              <div class="qr-preview is-empty" id="qr-preview-alipay">
+                <img src="/assets/stickers/xiaoba-avatar.webp" alt="">
+              </div>
+              <div class="qr-card-copy">
+                <header class="qr-card-head">
+                  <span class="qr-channel-badge" aria-hidden="true">支</span>
+                  <span>
+                    <h3 id="qr-title-alipay">支付宝</h3>
+                    <p class="qr-meta" id="qr-meta-alipay">读取中…</p>
+                  </span>
+                </header>
+                <div class="qr-card-actions">
+                  <button class="btn btn--primary qr-upload-button" id="qr-upload-alipay" type="button" disabled>
+                    <span>上传收款码</span>
+                  </button>
+                  <button class="btn btn--ghost qr-delete-button" id="qr-delete-alipay" type="button" hidden>删除</button>
+                  <input class="sr-only" id="qr-file-alipay" type="file" accept="image/png,image/jpeg,image/webp" tabindex="-1" aria-hidden="true">
+                </div>
+              </div>
+            </article>
+          </div>
+
+          <p class="qr-help">
+            支持 PNG、JPEG、WebP，单张不超过 <strong>3MB</strong>。二维码会按原图完整展示，不裁切、不压缩；建议原图至少 300 × 300 像素。
+          </p>
+          <p class="qr-notice">
+            <strong>到账说明：</strong>这里只展示收款码，不接入微信或支付宝支付接口。粉丝付款后需要自行保存凭证，小八不会自动确认到账或自动修改存票数字。
+          </p>
+        </section>
+      </div>
+    </main>
+
+    <dialog class="dialog content-dialog" id="price-dialog" aria-labelledby="price-dialog-title">
+      <form class="dialog-paper content-dialog-paper" id="price-form" novalidate>
+        <header class="dialog-head">
+          <div>
+            <p class="dialog-kicker">小八价目表</p>
+            <h2 id="price-dialog-title">新增价目项目</h2>
+          </div>
+          <button class="dialog-close" id="price-dialog-close" type="button" aria-label="关闭价目编辑窗口">
+            <svg viewBox="0 0 18 18" aria-hidden="true"><path d="m4 4 10 10m0-10L4 14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+          </button>
+        </header>
+        <div class="dialog-body">
+          <div class="form-field" id="price-name-field">
+            <label for="price-name">项目名称</label>
+            <input id="price-name" name="name" type="text" maxlength="40" autocomplete="off" placeholder="例如：单张星票" aria-describedby="price-name-error">
+            <p class="field-help">最多 40 个字，写粉丝一眼能看懂的项目名。</p>
+            <p class="field-error" id="price-name-error" role="alert" hidden></p>
+          </div>
+          <div class="form-field" id="price-amount-field">
+            <label for="price-amount">价格</label>
+            <input id="price-amount" name="price" type="text" maxlength="30" autocomplete="off" placeholder="例如：¥10 / 10元一张 / 面议" aria-describedby="price-amount-error">
+            <p class="field-help">按想展示的文字填写即可，可以使用不同单位。</p>
+            <p class="field-error" id="price-amount-error" role="alert" hidden></p>
+          </div>
+          <div class="form-field" id="price-note-field">
+            <label for="price-note">补充说明 <span class="optional-label">选填</span></label>
+            <textarea id="price-note" name="note" rows="2" maxlength="80" placeholder="例如：一套内含 5 张，售完即止" aria-describedby="price-note-error"></textarea>
+            <p class="field-error" id="price-note-error" role="alert" hidden></p>
+          </div>
+          <p class="form-general-error" id="price-form-error" role="alert" hidden></p>
+        </div>
+        <footer class="dialog-actions">
+          <button class="btn btn--ghost" id="price-cancel" type="button">取消</button>
+          <button class="btn btn--primary" id="price-save" type="submit">
+            <span class="save-label">保存项目</span>
+            <span class="btn-spinner" aria-hidden="true"></span>
+          </button>
+        </footer>
+      </form>
+    </dialog>
+
+    <dialog class="dialog" id="remove-dialog" aria-labelledby="remove-dialog-title">
+      <div class="dialog-paper dialog-paper--confirm content-dialog-paper">
+        <header class="dialog-head">
+          <div>
+            <p class="dialog-kicker dialog-kicker--danger">移除确认</p>
+            <h2 id="remove-dialog-title">确认删除？</h2>
+          </div>
+          <button class="dialog-close" id="remove-dialog-close" type="button" aria-label="关闭删除确认窗口">
+            <svg viewBox="0 0 18 18" aria-hidden="true"><path d="m4 4 10 10m0-10L4 14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+          </button>
+        </header>
+        <div class="dialog-body">
+          <p class="confirm-copy" id="remove-dialog-copy"></p>
+          <p class="form-general-error" id="remove-error" role="alert" hidden></p>
+        </div>
+        <footer class="dialog-actions">
+          <button class="btn btn--ghost" id="remove-cancel" type="button">先不删除</button>
+          <button class="btn btn--danger" id="remove-confirm" type="button">
+            <span class="remove-label">确认删除</span>
+            <span class="btn-spinner" aria-hidden="true"></span>
+          </button>
+        </footer>
+      </div>
+    </dialog>
+
+    <dialog class="dialog" id="qr-upload-dialog" aria-labelledby="qr-upload-dialog-title">
+      <div class="dialog-paper content-dialog-paper qr-upload-dialog-paper">
+        <header class="dialog-head">
+          <div>
+            <p class="dialog-kicker">收款码上传</p>
+            <h2 id="qr-upload-dialog-title">使用这张收款码？</h2>
+          </div>
+          <button class="dialog-close" id="qr-upload-close" type="button" aria-label="关闭收款码预览窗口">
+            <svg viewBox="0 0 18 18" aria-hidden="true"><path d="m4 4 10 10m0-10L4 14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+          </button>
+        </header>
+        <div class="dialog-body">
+          <div class="qr-upload-preview">
+            <img id="qr-upload-preview-image" alt="待上传的收款码预览">
+          </div>
+          <p class="qr-upload-file" id="qr-upload-file-info"></p>
+          <p class="qr-upload-warning" id="qr-upload-warning" hidden>图片尺寸较小，建议换一张更清晰的原始收款码，以免粉丝扫码失败。</p>
+          <p class="field-help qr-upload-help">确认后，粉丝打开对应收款码就能看到这张图。原图会完整保存，不压缩、不裁切。</p>
+          <p class="form-general-error" id="qr-upload-error" role="alert" hidden></p>
+        </div>
+        <footer class="dialog-actions">
+          <button class="btn btn--ghost" id="qr-upload-cancel" type="button">取消</button>
+          <button class="btn btn--primary" id="qr-upload-confirm" type="button">
+            <span class="upload-label">确认上传</span>
+            <span class="btn-spinner" aria-hidden="true"></span>
+          </button>
+        </footer>
+      </div>
+    </dialog>
+
+    <div class="toast-region" id="toast-region" role="status" aria-live="polite" aria-atomic="true"></div>
+  </body>
+</html>

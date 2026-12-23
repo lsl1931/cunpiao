@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#202962">
+    <meta name="robots" content="noindex, nofollow">
+    <title>管理员登录 · 林浩铭的存票小屋</title>
+    <link rel="icon" href="/favicon.png" type="image/png">
+    <link rel="preload" href="/assets/vendor/fonts/fredoka/files/fredoka-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/assets/vendor/fonts/noto-sans-sc-400/fonts.css">
+    <link rel="stylesheet" href="/assets/vendor/fonts/noto-sans-sc-600/fonts.css">
+    <link rel="stylesheet" href="/assets/vendor/fonts/zcool-kuaile-400/fonts.css">
+    <link rel="stylesheet" href="/assets/vendor/fonts/fredoka/fonts.css">
+    <link rel="stylesheet" href="/assets/base.css">
+    <link rel="stylesheet" href="/assets/admin.css">
+    <script src="/assets/admin-login.js" defer></script>
+  </head>
+  <body class="admin-login-page">
+    <div class="login-sky" aria-hidden="true">
+      <span class="login-sky-stars"></span>
+      <img class="login-sky-moon" src="/assets/stickers/moon-sleepy.svg" alt="">
+      <img class="login-sky-cloud login-sky-cloud--one" src="/assets/stickers/cloud-puff.svg" alt="">
+      <img class="login-sky-cloud login-sky-cloud--two" src="/assets/stickers/cloud-puff.svg" alt="">
+      <img class="login-sky-star login-sky-star--one" src="/assets/stickers/xiaoba-avatar.webp" alt="">
+    </div>
+
+    <main class="login-layout">
+      <section class="login-cover" aria-labelledby="login-cover-title">
+        <div class="login-cover-inner">
+          <a class="admin-brand admin-brand--cover" href="/" aria-label="林浩铭的存票小屋 首页">
+            <span class="admin-brand-mark"><img src="/assets/stickers/xiaoba-avatar.webp" alt=""></span>
+            <span class="admin-brand-name">林浩铭<span>的存票小屋</span></span>
+          </a>
+
+          <div class="login-cover-copy">
+            <p class="login-cover-label"><span aria-hidden="true">✦</span> 管理员入口</p>
+            <h1 id="login-cover-title">
+              <span>小八把票票</span>
+              <span>都收好啦。</span>
+            </h1>
+            <p class="login-cover-lede">这里是林浩铭的粉丝存票小屋。<br>登录后，就能照看每一张星票啦。</p>
+          </div>
+
+          <div class="login-cover-art">
+            <span class="login-cover-bubble" aria-hidden="true">管理员辛苦啦！</span>
+            <img src="/assets/stickers/xiaoba-main.webp" alt="披着星翼披风、抱着金色星票的小八" width="797" height="927">
+          </div>
+
+          <a class="login-back" href="/">先回查询页看看</a>
+        </div>
+      </section>
+
+      <section class="login-desk" aria-labelledby="login-title">
+        <div class="login-panel">
+          <span class="login-tape" aria-hidden="true"></span>
+          <img class="login-panel-star" src="/assets/stickers/xiaoba-avatar.webp" alt="" aria-hidden="true">
+
+          <div class="login-panel-head">
+            <span class="login-rule" aria-hidden="true"></span>
+            <h2 id="login-title">管理员登录</h2>
+            <p>输入账号和密码，打开存票记录簿。</p>
+          </div>
+
+          <form class="login-form" id="login-form" novalidate>
+            <div class="form-field">
+              <label for="login-username">账号</label>
+              <input
+                id="login-username"
+                name="username"
+                type="text"
+                inputmode="text"
+                autocomplete="username"
+                autocapitalize="none"
+                spellcheck="false"
+                maxlength="64"
+                placeholder="输入管理员账号"
+                required
+              >
+            </div>
+
+            <div class="form-field">
+              <label for="login-password">密码</label>
+              <div class="password-field">
+                <input
+                  id="login-password"
+                  name="password"
+                  type="password"
+                  autocomplete="current-password"
+                  maxlength="128"
+                  placeholder="输入管理员密码"
+                  required
+                >
+                <button class="password-toggle" id="password-toggle" type="button" aria-label="显示密码" aria-pressed="false">显示</button>
+              </div>
+            </div>
+
+            <p class="login-error" id="login-error" role="alert" hidden></p>
+
+            <button class="btn btn--primary login-submit" id="login-submit" type="submit">
+              <span class="login-submit-label">进入管理后台</span>
+              <span class="btn-spinner" aria-hidden="true"></span>
+            </button>
+          </form>
+
+          <p class="login-panel-foot">这里是只有管理员才知道的秘密基地。</p>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

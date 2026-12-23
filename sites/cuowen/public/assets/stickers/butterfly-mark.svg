@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 320" fill="none">
+  <defs>
+    <linearGradient id="wingUpper" x1="30" y1="40" x2="320" y2="225" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FF365E"/>
+      <stop offset=".42" stop-color="#D9144B"/>
+      <stop offset=".72" stop-color="#8D2BE8"/>
+      <stop offset="1" stop-color="#4A1B9B"/>
+    </linearGradient>
+    <linearGradient id="wingLower" x1="70" y1="190" x2="310" y2="310" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#7C2BE8"/>
+      <stop offset=".55" stop-color="#B224CE"/>
+      <stop offset="1" stop-color="#EE235B"/>
+    </linearGradient>
+    <radialGradient id="wingGlow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(180 166) rotate(90) scale(150)">
+      <stop stop-color="#FF8FB5" stop-opacity=".6"/>
+      <stop offset=".52" stop-color="#E13C8C" stop-opacity=".2"/>
+      <stop offset="1" stop-color="#8B2CFF" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="bodyGrad" x1="180" y1="104" x2="180" y2="252" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFE8FA"/>
+      <stop offset=".42" stop-color="#D7B8FF"/>
+      <stop offset="1" stop-color="#7A3BD6"/>
+    </linearGradient>
+    <filter id="wingShadow" x="-25%" y="-25%" width="150%" height="160%">
+      <feDropShadow dx="0" dy="0" stdDeviation="6" flood-color="#C123F3" flood-opacity=".38"/>
+    </filter>
+  </defs>
+
+  <circle cx="180" cy="165" r="150" fill="url(#wingGlow)"/>
+  <g filter="url(#wingShadow)">
+    <!-- Right forewing and hindwing -->
+    <path d="M186 149C214 117 254 73 302 45c23-14 43-1 41 28-3 43-29 94-72 129-30 24-65 22-87 6Z" fill="url(#wingUpper)" stroke="#2B0B30" stroke-width="4.5" stroke-linejoin="round"/>
+    <path d="M185 195c33-7 80 4 112 34 22 21 30 48 14 60-20 15-54-2-88-33-24-22-36-45-38-61Z" fill="url(#wingLower)" stroke="#2B0B30" stroke-width="4.5" stroke-linejoin="round"/>
+    <path d="M292 279c9 12 16 21 24 30-15-4-28-12-40-23Z" fill="#EE235B" stroke="#2B0B30" stroke-width="4" stroke-linejoin="round"/>
+
+    <!-- Left mirror -->
+    <g transform="translate(360 0) scale(-1 1)">
+      <path d="M186 149C214 117 254 73 302 45c23-14 43-1 41 28-3 43-29 94-72 129-30 24-65 22-87 6Z" fill="url(#wingUpper)" stroke="#2B0B30" stroke-width="4.5" stroke-linejoin="round"/>
+      <path d="M185 195c33-7 80 4 112 34 22 21 30 48 14 60-20 15-54-2-88-33-24-22-36-45-38-61Z" fill="url(#wingLower)" stroke="#2B0B30" stroke-width="4.5" stroke-linejoin="round"/>
+      <path d="M292 279c9 12 16 21 24 30-15-4-28-12-40-23Z" fill="#EE235B" stroke="#2B0B30" stroke-width="4" stroke-linejoin="round"/>
+    </g>
+
+    <!-- Stained-glass veins and luminous details -->
+    <g id="wingDetails">
+      <g fill="none" stroke-linecap="round">
+        <path d="M201 160c29-23 59-53 91-89M207 182c26-2 57-11 90-29M204 204c18 17 38 35 63 53" stroke="#FFB8D1" stroke-width="2.6" opacity=".72"/>
+        <path d="M225 114c16 6 33 9 54 4M256 110c5-14 13-27 24-38M242 166c4 18 1 35-8 53" stroke="#FFD9A3" stroke-width="2.2" opacity=".66"/>
+        <path d="M291 70c13-10 25-13 37-11M292 172c15 1 29-4 41-13M300 255c10 1 20-3 28-11" stroke="#F4D8FF" stroke-width="2" opacity=".6"/>
+      </g>
+      <g opacity=".88">
+        <circle cx="292" cy="82" r="6" fill="#FFEFC2"/>
+        <circle cx="263" cy="132" r="4.5" fill="#FFD7E8"/>
+        <circle cx="258" cy="246" r="11" fill="#35114E" stroke="#FFD689" stroke-width="2.4"/>
+        <circle cx="258" cy="246" r="5.2" fill="#FF436C"/>
+        <circle cx="258" cy="246" r="2" fill="#FFE3B4"/>
+        <circle cx="306" cy="112" r="3" fill="#C8A5FF"/>
+        <circle cx="222" cy="84" r="3.2" fill="#FF8EB7"/>
+        <circle cx="310" cy="60" r="2.3" fill="#FFF0F8"/>
+      </g>
+    </g>
+    <use href="#wingDetails" transform="translate(360 0) scale(-1 1)"/>
+
+    <!-- Body, head, antennae -->
+    <path d="M172 135c-1 25 2 69 8 116 8-47 11-91 10-116Z" fill="url(#bodyGrad)" stroke="#2B0B30" stroke-width="3.6" stroke-linejoin="round"/>
+    <circle cx="181" cy="118" r="13" fill="url(#bodyGrad)" stroke="#2B0B30" stroke-width="3.6"/>
+    <path d="M175 107c-14-18-28-27-42-28-6 0-9 4-5 7 10 1 24 9 39 27M187 107c14-18 28-27 42-28 6 0 9 4 5 7-10 1-24 9-39 27" fill="none" stroke="#F6D7FF" stroke-width="3" stroke-linecap="round"/>
+    <circle cx="131" cy="86" r="4" fill="#FFDE9C"/>
+    <circle cx="231" cy="86" r="4" fill="#FFDE9C"/>
+    <circle cx="181" cy="118" r="5" fill="#2B0B30" opacity=".55"/>
+    <path d="M175 155c4 6 9 6 13 0M173 175c6 8 13 8 18 0" stroke="#FFF4FC" stroke-width="2" stroke-linecap="round" opacity=".72"/>
+  </g>
+</svg>

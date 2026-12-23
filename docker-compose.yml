@@ -1,0 +1,35 @@
+# 仓库源码根目录默认编排（默认主站林浩铭）。
+# 正式给服务器发包请使用 `pnpm release lin-haoming` 或 `pnpm release cuowen` 生成的发布包。
+services:
+  cunpiao:
+    build:
+      context: .
+      args:
+        SITE_PUBLIC_DIR: ${SITE_PUBLIC_DIR:-sites/lin-haoming/public}
+        SITE_ID: ${SITE_ID:-lin-haoming}
+    image: ${CUNPIAO_IMAGE:-cunpiao-lin-haoming:1.1.0}
+    container_name: cunpiao
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      SITE_ID: ${SITE_ID:-lin-haoming}
+      RECORD_MODE: ${RECORD_MODE:-simple}
+      HOST: 0.0.0.0
+      PORT: "3000"
+      DB_PATH: /app/storage/tickets.sqlite3
+    ports:
+      # 默认只监听服务器本机，供 Caddy / Nginx 反向代理访问。
+      - "${APP_BIND:-127.0.0.1}:${APP_PORT:-3000}:3000"
+    volumes:
+      - cunpiao_data:/app/storage
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  cunpiao_data:
+    name: cunpiao_data

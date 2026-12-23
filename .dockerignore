@@ -1,0 +1,16 @@
+.git
+.gitignore
+.gitattributes
+.env
+node_modules
+storage
+test
+test-artifacts
+dist
+art-incoming
+backups
+docs
+*.md
+*.log
+Thumbs.db
+.DS_Store

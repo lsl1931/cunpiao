@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#202962">
+    <meta name="description" content="林浩铭的粉丝存票小屋。输入名字，找到属于你的那张星票。">
+    <title>林浩铭的存票小屋</title>
+    <link rel="icon" href="/favicon.png" type="image/png">
+    <link rel="preload" href="/assets/vendor/fonts/fredoka/files/fredoka-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/assets/stickers/xiaoba-main.webp" as="image" type="image/webp" fetchpriority="high">
+    <link rel="stylesheet" href="/assets/vendor/fonts/noto-sans-sc-400/fonts.css">
+    <link rel="stylesheet" href="/assets/vendor/fonts/noto-sans-sc-600/fonts.css">
+    <link rel="stylesheet" href="/assets/vendor/fonts/zcool-kuaile-400/fonts.css">
+    <link rel="stylesheet" href="/assets/vendor/fonts/fredoka/fonts.css">
+    <link rel="stylesheet" href="/assets/base.css">
+    <link rel="stylesheet" href="/assets/public.css">
+    <script src="/assets/public.js" defer></script>
+  </head>
+  <body class="fan-page">
+    <a class="skip-link" href="#lookup">跳到姓名查询</a>
+
+    <div class="sky-scene" aria-hidden="true">
+      <span class="sky-stars"></span>
+      <img class="sky-moon" src="/assets/stickers/moon-sleepy.svg" alt="">
+      <img class="sky-cloud sky-cloud--one" src="/assets/stickers/cloud-puff.svg" alt="">
+      <img class="sky-cloud sky-cloud--two" src="/assets/stickers/cloud-puff.svg" alt="">
+    </div>
+
+    <div class="fan-shell">
+      <header class="fan-header">
+        <a class="fan-brand" href="/" aria-label="林浩铭的存票小屋 首页">
+          <span class="brand-buddy"><img src="/assets/stickers/xiaoba-avatar.webp" alt=""></span>
+          <span class="brand-words"><strong>林浩铭</strong><span>的存票小屋</span></span>
+        </a>
+        <div class="fan-header-tools">
+          <span class="fan-header-note"><i aria-hidden="true"></i>给粉丝的小小屋</span>
+          <nav class="fan-service-nav" aria-label="小屋服务">
+            <button class="service-button" type="button" data-open-service="price">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M5 4.5h14v15l-2.4-1.6-2.3 1.6-2.3-1.6-2.3 1.6-2.3-1.6L5 19.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+                <path d="M8.2 9h7.6M8.2 12.6h5.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+              </svg>
+              <span>价目表</span>
+            </button>
+            <button class="service-button service-button--pay" type="button" data-open-service="payment">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="4" y="4" width="6.2" height="6.2" rx="1.1" fill="none" stroke="currentColor" stroke-width="1.8"/>
+                <rect x="13.8" y="4" width="6.2" height="6.2" rx="1.1" fill="none" stroke="currentColor" stroke-width="1.8"/>
+                <rect x="4" y="13.8" width="6.2" height="6.2" rx="1.1" fill="none" stroke="currentColor" stroke-width="1.8"/>
+                <path d="M14 14h2.4v2.4H14zM18 18h2v2h-2zM14 19v1h1M19.5 14H20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+              </svg>
+              <span>收款码</span>
+            </button>
+          </nav>
+        </div>
+      </header>
+
+      <main class="fan-layout">
+        <section class="fan-hero" aria-labelledby="hero-title">
+          <div class="hero-copy">
+            <p class="hero-greeting">
+              <span class="greeting-star" aria-hidden="true">✦</span>
+              嗨，欢迎来查票呀
+            </p>
+            <h1 class="hero-title" id="hero-title">
+              <span class="hero-title-first">
+                <span class="hero-owner">林浩铭</span><span class="hero-of">的</span>
+              </span>
+              <span class="hero-place">存票小屋</span>
+            </h1>
+          </div>
+
+          <div class="hero-art">
+            <span class="hero-bubble" aria-hidden="true">今天也要开心呀</span>
+            <img class="hero-mascot" src="/assets/stickers/xiaoba-main.webp" alt="披着星翼披风、抱着金色星票的小八" width="797" height="927" fetchpriority="high">
+          </div>
+
+          <p class="hero-saying">
+            <span aria-hidden="true">✦</span>
+            每一张票，都是一颗为你点亮的小星星。
+          </p>
+        </section>
+
+        <section class="fan-panel" id="lookup" aria-labelledby="lookup-title">
+          <span class="panel-tape" aria-hidden="true"></span>
+          <img class="panel-peek" src="/assets/stickers/xiaoba-avatar.webp" alt="" aria-hidden="true">
+
+          <div class="panel-heading">
+            <h2 id="lookup-title"><span aria-hidden="true">✦</span> 找到你的存票</h2>
+            <p>输入名字，小八帮你把属于你的数字找出来。</p>
+          </div>
+
+          <form class="search-form" id="search-form" role="search" novalidate>
+            <label class="sr-only" for="name-input">姓名</label>
+            <div class="search-field">
+              <svg class="search-leading" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="10.4" cy="10.4" r="6.4" fill="none" stroke="currentColor" stroke-width="2"/>
+                <path d="m15.2 15.2 5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+              </svg>
+              <input
+                id="name-input"
+                name="q"
+                type="search"
+                inputmode="search"
+                enterkeyhint="search"
+                maxlength="40"
+                autocomplete="off"
+                autocapitalize="off"
+                spellcheck="false"
+                placeholder="输入名字…"
+                aria-describedby="search-hint"
+              >
+              <button class="search-button" id="search-button" type="submit">
+                <span class="search-button-label">查一查</span>
+                <span class="search-spinner" aria-hidden="true"></span>
+              </button>
+            </div>
+            <p class="search-hint" id="search-hint">输入完整姓名，或只输入其中几个字也可以哦。</p>
+          </form>
+
+          <noscript>
+            <p class="noscript-note">查询需要开启浏览器的 JavaScript，请开启后刷新页面。</p>
+          </noscript>
+
+          <div class="result-region" id="result-region" aria-live="polite" aria-atomic="true" tabindex="-1">
+            <div class="idle-state">
+              <div class="idle-constellation" aria-hidden="true">
+                <span class="idle-orbit"></span>
+                <img class="idle-star" src="/assets/stickers/xiaoba-avatar.webp" alt="">
+                <span class="idle-spark idle-spark--one">✦</span>
+                <span class="idle-spark idle-spark--two">✦</span>
+                <span class="idle-spark idle-spark--three">•</span>
+              </div>
+              <p class="idle-title">你的专属星票，在这里等你</p>
+              <p class="idle-copy">输入名字，小八就帮你把属于你的那颗星星找来。</p>
+            </div>
+          </div>
+
+          <p class="panel-footnote">
+            <span aria-hidden="true">✦</span>
+            这里只会出现和你输入姓名相关的票签哦。
+          </p>
+        </section>
+      </main>
+
+      <footer class="fan-footer">
+        <p>林浩铭的存票小屋 <span aria-hidden="true">·</span> 为粉丝点亮每一颗小星星</p>
+      </footer>
+    </div>
+
+    <dialog class="fan-dialog price-dialog" id="price-dialog" aria-labelledby="price-dialog-title">
+      <div class="fan-dialog-card">
+        <header class="fan-dialog-head">
+          <div>
+            <p class="fan-dialog-kicker">小八的小屋 · 价目</p>
+            <h2 id="price-dialog-title">小八价目表</h2>
+          </div>
+          <button class="fan-dialog-close" type="button" data-close-service-dialog aria-label="关闭价目表">
+            <svg viewBox="0 0 18 18" aria-hidden="true"><path d="m4 4 10 10m0-10L4 14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+          </button>
+        </header>
+        <div class="fan-dialog-body" id="price-dialog-body" aria-live="polite"></div>
+        <footer class="fan-dialog-foot">
+          <span class="fan-dialog-foot-star" aria-hidden="true">✦</span>
+          价格和项目以这里展示的最新版本为准
+        </footer>
+      </div>
+    </dialog>
+
+    <dialog class="fan-dialog payment-dialog" id="payment-dialog" aria-labelledby="payment-dialog-title">
+      <div class="fan-dialog-card">
+        <header class="fan-dialog-head">
+          <div>
+            <p class="fan-dialog-kicker">小八的小屋 · 扫码支持</p>
+            <h2 id="payment-dialog-title">扫码支持小屋</h2>
+          </div>
+          <button class="fan-dialog-close" type="button" data-close-service-dialog aria-label="关闭收款码">
+            <svg viewBox="0 0 18 18" aria-hidden="true"><path d="m4 4 10 10m0-10L4 14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+          </button>
+        </header>
+        <div class="fan-dialog-body" id="payment-dialog-body" aria-live="polite"></div>
+      </div>
+    </dialog>
+  </body>
+</html>

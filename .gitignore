@@ -1,0 +1,15 @@
+node_modules/
+.env
+storage/
+art-incoming/
+test-artifacts/
+deploy/seed/
+dist/
+backups/
+*.sqlite3-wal
+*.sqlite3-shm
+*.log
+__pycache__/
+*.pyc
+Thumbs.db
+.DS_Store

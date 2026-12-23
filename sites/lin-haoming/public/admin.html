@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#202962">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="csrf-token" content="{{CSRF_TOKEN}}">
+    <meta name="admin-username" content="{{USERNAME}}">
+    <title>票数记录簿 · 林浩铭的存票小屋</title>
+    <link rel="icon" href="/favicon.png" type="image/png">
+    <link rel="preload" href="/assets/vendor/fonts/fredoka/files/fredoka-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/assets/vendor/fonts/noto-sans-sc-400/fonts.css">
+    <link rel="stylesheet" href="/assets/vendor/fonts/noto-sans-sc-600/fonts.css">
+    <link rel="stylesheet" href="/assets/vendor/fonts/zcool-kuaile-400/fonts.css">
+    <link rel="stylesheet" href="/assets/vendor/fonts/fredoka/fonts.css">
+    <link rel="stylesheet" href="/assets/base.css">
+    <link rel="stylesheet" href="/assets/admin.css">
+    <script src="/assets/admin.js" defer></script>
+  </head>
+  <body class="admin-page">
+    <a class="skip-link" href="#admin-main">跳到记录列表</a>
+
+    <header class="admin-header">
+      <div class="admin-header-inner">
+        <a class="admin-brand admin-brand--header" href="/admin" aria-label="林浩铭的存票小屋 管理后台">
+          <span class="admin-brand-mark"><img src="/assets/stickers/xiaoba-avatar.webp" alt=""></span>
+          <span class="admin-brand-name">林浩铭<span>的存票小屋</span></span>
+          <span class="admin-brand-divider" aria-hidden="true"></span>
+          <span class="admin-brand-section">管理后台</span>
+        </a>
+
+        <div class="admin-header-actions">
+          <a class="header-link" href="/" target="_blank" rel="noopener">
+            打开查询页
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6.2 3.2h6.6v6.6M12.4 3.6 3.6 12.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </a>
+          <span class="admin-user">已登录：<strong id="admin-username">{{USERNAME}}</strong></span>
+          <button class="logout-button" id="logout-button" type="button">退出登录</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="admin-main" id="admin-main">
+      <nav class="admin-tabs" aria-label="管理后台功能">
+        <a class="admin-tab admin-tab--current" href="/admin" aria-current="page">
+          票数记录簿
+        </a>
+        <a class="admin-tab" href="/admin/content">
+          价目与收款
+        </a>
+      </nav>
+
+      <header class="page-head">
+        <div class="page-head-copy">
+          <p class="page-kicker"><span aria-hidden="true">✦</span> 管理员的小基地</p>
+          <h1>票数记录簿</h1>
+          <p>在这里新增、修改或删除记录。保存后，查询页会马上更新。</p>
+        </div>
+        <button class="btn btn--primary add-button" id="add-record-button" type="button">
+          <span class="plus-mark" aria-hidden="true"></span>
+          新增记录
+        </button>
+      </header>
+
+      <section class="ledger-panel" id="ledger-panel" aria-labelledby="records-heading" aria-busy="true">
+        <h2 class="sr-only" id="records-heading">票数记录列表</h2>
+        <img class="ledger-peek" src="/assets/stickers/xiaoba-avatar.webp" alt="" aria-hidden="true">
+
+        <div class="ledger-toolbar">
+          <form class="admin-search" id="admin-search-form" role="search">
+            <label class="sr-only" for="records-search">按姓名查找记录</label>
+            <div class="admin-search-field">
+              <svg class="admin-search-icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.7" cy="8.7" r="5.7" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m13 13 4.2 4.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+              <input
+                id="records-search"
+                type="search"
+                inputmode="search"
+                enterkeyhint="search"
+                placeholder="按姓名找一找…"
+                maxlength="40"
+                autocomplete="off"
+                autocapitalize="off"
+                spellcheck="false"
+                aria-describedby="records-summary"
+              >
+              <button class="search-clear" id="search-clear" type="button" aria-label="清空搜索" hidden>
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 3.5 9 9m0-9-9 9" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+              </button>
+            </div>
+          </form>
+          <p class="records-summary" id="records-summary" aria-live="polite">正在翻开记录簿…</p>
+        </div>
+
+        <div class="table-wrap" id="table-wrap">
+          <table class="records-table">
+            <caption class="sr-only">姓名与对应的存票数字</caption>
+            <thead>
+              <tr>
+                <th scope="col">姓名</th>
+                <th scope="col" class="column-number">存票数字</th>
+                <th scope="col" class="column-updated">最近更新</th>
+                <th scope="col" class="column-actions"><span class="sr-only">操作</span></th>
+              </tr>
+            </thead>
+            <tbody id="records-body">
+              <tr class="table-loading-row">
+                <td colspan="4">
+                  <span class="table-loader" aria-hidden="true"></span>
+                  正在翻开记录簿…
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="load-error-panel" id="load-error-panel" hidden></div>
+
+        <footer class="ledger-footer" id="ledger-footer" hidden>
+          <p class="pagination-summary" id="pagination-summary">正在加载记录…</p>
+          <nav class="pagination" aria-label="记录分页">
+            <button class="page-button" id="previous-page" type="button">上一页</button>
+            <span class="page-indicator" id="page-indicator" aria-live="polite">第 1 / 1 页</span>
+            <button class="page-button" id="next-page" type="button">下一页</button>
+          </nav>
+        </footer>
+      </section>
+    </main>
+
+    <div class="toast-region" id="toast-region" role="status" aria-live="polite" aria-atomic="true"></div>
+
+    <dialog class="dialog" id="record-dialog" aria-labelledby="record-dialog-title">
+      <div class="dialog-paper">
+        <form id="record-form" novalidate>
+          <header class="dialog-head">
+            <div>
+              <p class="dialog-kicker">星票记录</p>
+              <h2 id="record-dialog-title">新增记录</h2>
+            </div>
+            <button class="dialog-close" id="record-close" type="button" aria-label="关闭新增记录窗口">
+              <svg viewBox="0 0 18 18" aria-hidden="true"><path d="m4 4 10 10m0-10L4 14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+            </button>
+          </header>
+
+          <div class="dialog-body">
+            <div class="form-field" id="record-name-field">
+              <label for="record-name">姓名</label>
+              <input id="record-name" name="name" type="text" maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="输入姓名" required aria-describedby="record-name-help record-name-error">
+              <p class="field-help" id="record-name-help">保存后，在查询页输入这个姓名就能查到。</p>
+              <p class="field-error" id="record-name-error" role="alert" hidden></p>
+            </div>
+
+            <div class="form-field" id="record-number-field">
+              <label for="record-number">存票数字</label>
+              <input id="record-number" name="number" type="text" inputmode="numeric" maxlength="20" autocomplete="off" placeholder="例如 1500" required aria-describedby="record-number-help record-number-error">
+              <p class="field-help" id="record-number-help">请输入 0 或更大的整数，可以带千位逗号。</p>
+              <p class="field-error" id="record-number-error" role="alert" hidden></p>
+            </div>
+
+            <p class="form-general-error" id="record-form-error" role="alert" hidden></p>
+          </div>
+
+          <footer class="dialog-actions">
+            <button class="btn btn--ghost" id="record-cancel" type="button">取消</button>
+            <button class="btn btn--primary" id="record-save" type="submit">
+              <span class="save-label">保存记录</span>
+              <span class="btn-spinner" aria-hidden="true"></span>
+            </button>
+          </footer>
+        </form>
+      </div>
+    </dialog>
+
+    <dialog class="dialog" id="delete-dialog" aria-labelledby="delete-dialog-title">
+      <div class="dialog-paper dialog-paper--confirm">
+        <header class="dialog-head">
+          <div>
+            <p class="dialog-kicker dialog-kicker--danger">删除记录</p>
+            <h2 id="delete-dialog-title">要删除这条记录吗？</h2>
+          </div>
+          <button class="dialog-close" id="delete-close" type="button" aria-label="关闭删除确认窗口">
+            <svg viewBox="0 0 18 18" aria-hidden="true"><path d="m4 4 10 10m0-10L4 14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+          </button>
+        </header>
+        <div class="dialog-body">
+          <div class="confirm-slip" aria-hidden="true">
+            <span class="confirm-slip-name" id="delete-name-preview"></span>
+            <span class="confirm-slip-number" id="delete-number-preview"></span>
+          </div>
+          <p class="confirm-copy">删除后，这个姓名和对应的存票数字将无法在查询页查到，且无法恢复。</p>
+          <p class="form-general-error" id="delete-error" role="alert" hidden></p>
+        </div>
+        <footer class="dialog-actions">
+          <button class="btn btn--ghost" id="delete-cancel" type="button">先不删除</button>
+          <button class="btn btn--danger" id="delete-confirm" type="button">
+            <span class="delete-label">确认删除</span>
+            <span class="btn-spinner" aria-hidden="true"></span>
+          </button>
+        </footer>
+      </div>
+    </dialog>
+  </body>
+</html>

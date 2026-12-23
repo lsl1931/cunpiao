@@ -1,0 +1,717 @@
+(() => {
+  "use strict";
+
+  const form = document.getElementById("search-form");
+  const input = document.getElementById("name-input");
+  const hint = document.getElementById("search-hint");
+  const button = document.getElementById("search-button");
+  const buttonLabel = button.querySelector(".search-button-label");
+  const region = document.getElementById("result-region");
+  const field = form.querySelector(".search-field");
+
+  const defaultHint = hint.textContent;
+  const idleMarkup = region.innerHTML;
+  const numberFormatter = new Intl.NumberFormat("zh-CN");
+  const canAnimate = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const mobileViewport = window.matchMedia("(max-width: 920px)");
+
+  let requestSequence = 0;
+  let currentController = null;
+  let numberFrame = 0;
+
+  function displayForm(value) {
+    return String(value)
+      .normalize("NFC")
+      .replace(/[\u0000-\u001f\u007f]/gu, " ")
+      .trim()
+      .replace(/\s+/gu, " ");
+  }
+
+  function make(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  function makeSticker(source, className, alt = "") {
+    const image = make("img", className);
+    image.src = source;
+    image.alt = alt;
+    image.draggable = false;
+    return image;
+  }
+
+  function cancelNumberFrame() {
+    if (numberFrame) {
+      cancelAnimationFrame(numberFrame);
+      numberFrame = 0;
+    }
+  }
+
+  function setInputError(message) {
+    field.classList.add("is-invalid");
+    input.setAttribute("aria-invalid", "true");
+    hint.textContent = message;
+    hint.classList.add("is-error");
+  }
+
+  function clearInputError() {
+    if (!field.classList.contains("is-invalid")) return;
+    field.classList.remove("is-invalid");
+    input.removeAttribute("aria-invalid");
+    hint.textContent = defaultHint;
+    hint.classList.remove("is-error");
+  }
+
+  function setLoading(nextLoading) {
+    form.classList.toggle("is-loading", nextLoading);
+    button.disabled = nextLoading;
+    buttonLabel.textContent = nextLoading ? "查询中" : "查一查";
+    input.setAttribute("aria-busy", nextLoading ? "true" : "false");
+  }
+
+  function updateAddress(displayQuery) {
+    const url = new URL(window.location.href);
+    if (displayQuery) url.searchParams.set("q", displayQuery);
+    else url.searchParams.delete("q");
+    window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+  }
+
+  function renderIdle() {
+    cancelNumberFrame();
+    region.innerHTML = idleMarkup;
+    region.setAttribute("aria-busy", "false");
+  }
+
+  function renderLoading() {
+    cancelNumberFrame();
+    region.setAttribute("aria-busy", "true");
+
+    const wrapper = make("div", "loading-result");
+    wrapper.setAttribute("aria-hidden", "true");
+    const orbit = make("div", "loading-orbit");
+    orbit.append(make("span", "loading-ring"));
+    orbit.append(makeSticker("/assets/stickers/xiaoba-avatar.webp", "loading-star"));
+    wrapper.append(
+      orbit,
+      make("p", "loading-copy", "小八正在星星里找你的名字…"),
+    );
+    region.replaceChildren(wrapper);
+  }
+
+  function numberSizeClass(formatted) {
+    if (formatted.length <= 6) return "";
+    if (formatted.length <= 9) return "ticket-number--medium";
+    if (formatted.length <= 12) return "ticket-number--long";
+    return "ticket-number--xlong";
+  }
+
+  function startNumberReveal(node, target, formatted) {
+    if (!canAnimate || target <= 0) {
+      node.textContent = formatted;
+      return;
+    }
+    node.textContent = numberFormatter.format(0);
+    let startedAt = null;
+    const duration = 680;
+    const tick = (now) => {
+      if (startedAt === null) startedAt = now;
+      const progress = Math.min((now - startedAt) / duration, 1);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      node.textContent = numberFormatter.format(Math.round(target * eased));
+      if (progress < 1) numberFrame = requestAnimationFrame(tick);
+      else {
+        numberFrame = 0;
+        node.textContent = formatted;
+      }
+    };
+    numberFrame = requestAnimationFrame(tick);
+  }
+
+  function buildTicket(result) {
+    const formatted = numberFormatter.format(result.number);
+    const ticket = make("article", "ticket star-ticket ticket--result");
+
+    const mascot = makeSticker("/assets/stickers/xiaoba-avatar.webp", "ticket-mascot");
+    mascot.setAttribute("aria-hidden", "true");
+
+    const head = make("div", "ticket-head");
+    const eyebrow = make("span", "ticket-eyebrow", "找到你啦");
+    const name = make("strong", "ticket-name", result.name);
+    head.append(eyebrow, make("span", "ticket-label", "姓名"), name);
+
+    const numberWrap = make("div", "ticket-number-wrap");
+    const numberClass = numberSizeClass(formatted);
+    const number = make("span", `ticket-number ${numberClass}`.trim(), formatted);
+    number.setAttribute("aria-hidden", "true");
+    const spokenNumber = make("span", "sr-only", `你的存票数字是 ${formatted}。`);
+    numberWrap.append(
+      make("span", "ticket-number-label", "你的存票数字"),
+      number,
+      spokenNumber,
+    );
+
+    const wish = make("p", "ticket-wish", "愿你的每一天，都有小星星闪闪发光。");
+    ticket.append(mascot, head, numberWrap, wish);
+
+    return { ticket, numberNode: number, target: result.number, formatted };
+  }
+
+  function makeEmptyState(displayQuery) {
+    const empty = make("div", "empty-result");
+
+    const art = make("div", "empty-art");
+    art.setAttribute("aria-hidden", "true");
+    art.append(
+      makeSticker("/assets/stickers/xiaoba-avatar.webp", "empty-mascot"),
+      make("span", "empty-q empty-q--one", "?"),
+      make("span", "empty-q empty-q--two", "?"),
+      make("span", "empty-q empty-q--three", "?"),
+    );
+
+    const title = make("h3");
+    title.append(
+      document.createTextNode("小八没有找到「"),
+      make("span", "empty-query", displayQuery),
+      document.createTextNode("」"),
+    );
+    const copy = make(
+      "p",
+      "",
+      "名字是不是打错啦？检查一下，或只输入其中几个字试试看。",
+    );
+    empty.append(art, title, copy);
+    return empty;
+  }
+
+  function renderResults(data, displayQuery) {
+    cancelNumberFrame();
+    const results = Array.isArray(data.results) ? data.results : [];
+    const total = Number.isFinite(data.total) ? data.total : results.length;
+    const normalizedQuery = displayQuery.toLowerCase();
+
+    if (results.length === 0) {
+      region.replaceChildren(makeEmptyState(displayQuery));
+      region.setAttribute("aria-busy", "false");
+      bringResultIntoView();
+      return;
+    }
+
+    const exactIndex = results.findIndex(
+      (item) => displayForm(item.name).toLowerCase() === normalizedQuery,
+    );
+    const fragment = document.createDocumentFragment();
+
+    if (results.length === 1 || exactIndex !== -1) {
+      const mainResult = exactIndex !== -1 ? results[exactIndex] : results[0];
+      const built = buildTicket(mainResult);
+      fragment.append(built.ticket);
+
+      const others = results.filter((item) => item !== mainResult);
+      if (others.length > 0) {
+        fragment.append(buildRelated(others, Math.max(0, total - 1), Boolean(data.limited), true));
+      } else if (data.limited) {
+        fragment.append(
+          make("p", "result-limit", "匹配太多啦，先展示前 20 条，再输入完整一点的姓名试试。"),
+        );
+      }
+      region.replaceChildren(fragment);
+      region.setAttribute("aria-busy", "false");
+      startNumberReveal(built.numberNode, built.target, built.formatted);
+    } else {
+      region.replaceChildren(buildRelated(results, total, Boolean(data.limited), false));
+      region.setAttribute("aria-busy", "false");
+    }
+    bringResultIntoView();
+  }
+
+  function buildRelated(results, total, limited, followsTicket) {
+    const related = make(
+      "section",
+      `related-results${followsTicket ? "" : " related-results--first"}`,
+    );
+    const head = make("div", "related-head");
+    const mascot = makeSticker("/assets/stickers/xiaoba-avatar.webp", "related-mascot");
+    mascot.setAttribute("aria-hidden", "true");
+    const copy = make("div");
+    copy.append(
+      make("h3", "", followsTicket ? `还有 ${total} 条相关记录` : `找到 ${total} 条相关记录`),
+      make(
+        "p",
+        "",
+        followsTicket
+          ? "如果不是你要找的人，可以再看看下面这些名字～"
+          : "看看哪一个才是你要找的那个名字呀～",
+      ),
+    );
+    head.append(mascot, copy);
+
+    const ledger = make("ol", "result-ledger");
+    for (const item of results) {
+      const row = make("li", "ledger-row");
+      const person = make("span", "ledger-person");
+      const firstCharacter = Array.from(displayForm(item.name))[0] || "★";
+      const avatar = make("span", "ledger-avatar", firstCharacter.toUpperCase());
+      avatar.setAttribute("aria-hidden", "true");
+      person.append(avatar, make("span", "ledger-name", item.name));
+      row.append(person, make("span", "ledger-number", numberFormatter.format(item.number)));
+      ledger.append(row);
+    }
+    related.append(head, ledger);
+    if (limited) {
+      related.append(
+        make("p", "result-limit", "匹配太多啦，先展示前 20 条，再输入完整一点的姓名试试。"),
+      );
+    }
+    return related;
+  }
+
+  function renderError(message) {
+    cancelNumberFrame();
+    const box = make("div", "load-error");
+    const moon = makeSticker("/assets/stickers/moon-sleepy.svg", "error-moon");
+    moon.setAttribute("aria-hidden", "true");
+    box.append(
+      moon,
+      make("h3", "", "小星星打了个盹…"),
+      make("p", "", message || "查询没有成功，请检查网络后再试一次。"),
+    );
+    const retry = make("button", "retry-button", "再试一次");
+    retry.type = "button";
+    retry.dataset.retry = "";
+    box.append(retry);
+    region.replaceChildren(box);
+    region.setAttribute("aria-busy", "false");
+    bringResultIntoView();
+  }
+
+  function bringResultIntoView() {
+    requestAnimationFrame(() => {
+      const rectangle = region.getBoundingClientRect();
+      if (rectangle.bottom > window.innerHeight - 8) {
+        region.scrollIntoView({
+          behavior: canAnimate ? "smooth" : "auto",
+          block: "nearest",
+        });
+      }
+    });
+  }
+
+  async function runSearch(displayQuery, { updateUrl = true, blurOnMobile = false } = {}) {
+    const query = displayForm(displayQuery);
+    if (!query) {
+      setInputError("请先输入姓名。");
+      input.focus();
+      return;
+    }
+    clearInputError();
+    const normalizedQuery = query.toLowerCase();
+    if (updateUrl) updateAddress(query);
+    if (blurOnMobile && mobileViewport.matches) input.blur();
+
+    if (currentController) currentController.abort();
+    const controller = new AbortController();
+    currentController = controller;
+    const sequence = ++requestSequence;
+    setLoading(true);
+    renderLoading();
+
+    try {
+      const response = await fetch(`/api/search?q=${encodeURIComponent(query)}`, {
+        method: "GET",
+        headers: { Accept: "application/json" },
+        cache: "no-store",
+        signal: controller.signal,
+      });
+      let payload = null;
+      try {
+        payload = await response.json();
+      } catch {
+        payload = null;
+      }
+      if (sequence !== requestSequence) return;
+      if (!response.ok) {
+        const message = payload?.error?.message || "查询没有成功，请稍后再试。";
+        setLoading(false);
+        renderError(message);
+        return;
+      }
+      setLoading(false);
+      if (displayForm(input.value).toLowerCase() !== normalizedQuery) {
+        // The visitor edited the field while the request was in flight. Do not
+        // present the old answer as if it belonged to the new text.
+        renderIdle();
+        return;
+      }
+      renderResults(payload, query);
+    } catch (error) {
+      if (error?.name === "AbortError") return;
+      if (sequence !== requestSequence) return;
+      setLoading(false);
+      renderError("网络似乎不太稳，请检查连接后再试一次。");
+    }
+  }
+
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const query = displayForm(input.value);
+    if (!query) {
+      setInputError("请先输入姓名。");
+      input.focus();
+      return;
+    }
+    if ([...query].length > 40) {
+      setInputError("姓名最多 40 个字。");
+      input.focus();
+      return;
+    }
+    input.value = query;
+    runSearch(query, { blurOnMobile: true });
+  });
+
+  input.addEventListener("input", () => {
+    clearInputError();
+  });
+
+  region.addEventListener("click", (event) => {
+    if (!(event.target instanceof Element)) return;
+    const retry = event.target.closest("[data-retry]");
+    if (!retry) return;
+    const query = displayForm(input.value);
+    if (query) runSearch(query, { blurOnMobile: false });
+  });
+
+  // ---- Price list and payment QR dialogs --------------------------------
+
+  const STAR_BUDDY = "/assets/stickers/xiaoba-avatar.webp";
+
+  const serviceDialogs = {
+    price: document.getElementById("price-dialog"),
+    payment: document.getElementById("payment-dialog"),
+  };
+  const priceBody = document.getElementById("price-dialog-body");
+  const paymentBody = document.getElementById("payment-dialog-body");
+  const serviceRequests = {
+    price: { sequence: 0, controller: null },
+    payment: { sequence: 0, controller: null },
+  };
+  const paymentProviders = [
+    { id: "wechat", label: "微信支付" },
+    { id: "alipay", label: "支付宝" },
+  ];
+
+  function makeDialogState({ title, message, action = "", actionAttribute = "", loading = false }) {
+    const box = make("div", `fan-dialog-state${loading ? " fan-dialog-state--loading" : ""}`);
+    const butterfly = makeSticker(STAR_BUDDY, "");
+    butterfly.alt = "";
+    box.append(butterfly);
+    if (title) box.append(make("h3", "", title));
+    if (message) box.append(make("p", "", message));
+    if (action && actionAttribute) {
+      const button = make("button", "fan-dialog-action", action);
+      button.type = "button";
+      button.setAttribute(actionAttribute, "");
+      box.append(button);
+    }
+    return box;
+  }
+
+  function setServiceDialogBusy(dialog, busy) {
+    dialog.querySelector(".fan-dialog-body")?.setAttribute("aria-busy", busy ? "true" : "false");
+  }
+
+  function showPriceLoading() {
+    setServiceDialogBusy(serviceDialogs.price, true);
+    priceBody.replaceChildren(
+      makeDialogState({ title: "小八正在展开票单…", loading: true }),
+    );
+  }
+
+  function showPaymentLoading() {
+    setServiceDialogBusy(serviceDialogs.payment, true);
+    paymentBody.replaceChildren(
+      makeDialogState({ title: "小八正在取来收款码…", loading: true }),
+    );
+  }
+
+  function renderPriceContent(data) {
+    const items = Array.isArray(data?.priceItems) ? data.priceItems : [];
+    setServiceDialogBusy(serviceDialogs.price, false);
+    if (items.length === 0) {
+      priceBody.replaceChildren(
+        makeDialogState({
+          title: "价目表正在整理中",
+          message: "项目和新价格还在准备，稍后再来看看。",
+        }),
+      );
+      return;
+    }
+    const list = make("ol", "price-list");
+    for (const item of items) {
+      const name = typeof item?.name === "string" ? item.name : "";
+      const price = typeof item?.price === "string" ? item.price : "";
+      const note = typeof item?.note === "string" ? item.note : "";
+      if (!name || !price) continue;
+      const row = make("li", "price-row");
+      const copy = make("div", "price-row-copy");
+      copy.append(make("span", "price-name", name));
+      if (note) copy.append(make("span", "price-note", note));
+      row.append(copy, make("span", "price-value", price));
+      list.append(row);
+    }
+    if (list.childElementCount === 0) {
+      priceBody.replaceChildren(
+        makeDialogState({
+          title: "价目表正在整理中",
+          message: "项目和新价格还在准备，稍后再来看看。",
+        }),
+      );
+      return;
+    }
+    priceBody.replaceChildren(list);
+  }
+
+  function renderPriceError() {
+    setServiceDialogBusy(serviceDialogs.price, false);
+    priceBody.replaceChildren(
+      makeDialogState({
+        title: "价目表暂时没有展开",
+        message: "可能是网络不太稳，请稍后再试一次。",
+        action: "再试一次",
+        actionAttribute: "data-price-retry",
+      }),
+    );
+  }
+
+  function normalizePaymentMeta(data, provider) {
+    const meta = data?.paymentCodes?.[provider];
+    if (meta?.available === true && typeof meta.version === "string" && meta.version) {
+      return { available: true, version: meta.version };
+    }
+    return { available: false, version: null };
+  }
+
+  function paintPaymentPanel(provider, meta) {
+    const config = paymentProviders.find((item) => item.id === provider);
+    const panel = paymentBody.querySelector(`#payment-panel-${provider}`);
+    if (!panel || !config) return;
+    panel.replaceChildren();
+    if (!meta.available) {
+      const empty = make("div", "payment-empty");
+      const icon = makeSticker(STAR_BUDDY, "");
+      icon.alt = "";
+      empty.append(
+        icon,
+        make("strong", "", `${config.label}收款码尚未上传`),
+        make("span", "", "站长上传后会在这里显示。"),
+      );
+      panel.append(empty);
+      return;
+    }
+    const frame = make("div", "payment-code-frame");
+    const image = make("img", "");
+    image.src = `/api/public/payment-codes/${provider}?v=${encodeURIComponent(meta.version)}`;
+    image.alt = `${config.label}收款码`;
+    image.width = 290;
+    image.height = 290;
+    image.decoding = "async";
+    image.draggable = false;
+    image.addEventListener("error", () => {
+      if (!image.isConnected) return;
+      panel.replaceChildren(
+        makeDialogState({
+          title: "这张收款码没有加载成功",
+          message: "请检查网络后再试一次。",
+          action: "重新加载",
+          actionAttribute: "data-payment-retry",
+        }),
+      );
+    });
+    frame.append(image);
+    panel.append(
+      frame,
+      make("p", "payment-caption", "请核对收款方后扫码"),
+      make(
+        "p",
+        "payment-instruction",
+        "请用对应 App 的「扫一扫」付款；微信内长按若无识别选项，可截图后在微信「扫一扫 → 相册」识别。",
+      ),
+    );
+  }
+
+  function renderPaymentContent(data) {
+    const metas = Object.fromEntries(
+      paymentProviders.map(({ id }) => [id, normalizePaymentMeta(data, id)]),
+    );
+    setServiceDialogBusy(serviceDialogs.payment, false);
+    const tabs = make("div", "payment-tabs");
+    tabs.setAttribute("role", "tablist");
+    tabs.setAttribute("aria-label", "选择收款方式");
+    const panelsHost = make("div", "payment-panels");
+    const tabButtons = new Map();
+    const panels = new Map();
+    let activeProvider = metas.wechat.available
+      ? "wechat"
+      : metas.alipay.available
+        ? "alipay"
+        : "wechat";
+
+    function activatePayment(provider, moveFocus = false) {
+      activeProvider = provider;
+      for (const { id } of paymentProviders) {
+        const selected = id === provider;
+        const tab = tabButtons.get(id);
+        const panel = panels.get(id);
+        tab.setAttribute("aria-selected", selected ? "true" : "false");
+        tab.tabIndex = selected ? 0 : -1;
+        panel.hidden = !selected;
+      }
+      if (moveFocus) tabButtons.get(provider)?.focus();
+    }
+
+    for (const { id, label } of paymentProviders) {
+      const tab = make("button", "payment-tab");
+      tab.type = "button";
+      tab.id = `payment-tab-${id}`;
+      tab.dataset.provider = id;
+      tab.setAttribute("role", "tab");
+      tab.setAttribute("aria-controls", `payment-panel-${id}`);
+      tab.setAttribute("aria-selected", "false");
+      tab.textContent = label;
+      if (!metas[id].available) tab.setAttribute("aria-label", `${label}（尚未上传）`);
+      tab.addEventListener("click", () => activatePayment(id));
+      tabButtons.set(id, tab);
+      tabs.append(tab);
+
+      const panel = make("div", "payment-panel");
+      panel.id = `payment-panel-${id}`;
+      panel.dataset.provider = id;
+      panel.setAttribute("role", "tabpanel");
+      panel.setAttribute("aria-labelledby", `payment-tab-${id}`);
+      panel.tabIndex = 0;
+      panels.set(id, panel);
+      panelsHost.append(panel);
+    }
+    tabs.addEventListener("keydown", (event) => {
+      if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+      event.preventDefault();
+      const index = paymentProviders.findIndex(({ id }) => id === activeProvider);
+      let nextIndex = index;
+      if (event.key === "ArrowRight") nextIndex = (index + 1) % paymentProviders.length;
+      if (event.key === "ArrowLeft") nextIndex = (index - 1 + paymentProviders.length) % paymentProviders.length;
+      if (event.key === "Home") nextIndex = 0;
+      if (event.key === "End") nextIndex = paymentProviders.length - 1;
+      activatePayment(paymentProviders[nextIndex].id, true);
+    });
+
+    const notice = make(
+      "p",
+      "payment-notice",
+      "本站只展示收款码，付款以微信或支付宝实际到账为准；小八不会自动确认到账，付款后请保留凭证。",
+    );
+    paymentBody.replaceChildren(tabs, panelsHost, notice);
+    for (const { id } of paymentProviders) paintPaymentPanel(id, metas[id]);
+    activatePayment(activeProvider);
+  }
+
+  function renderPaymentError() {
+    setServiceDialogBusy(serviceDialogs.payment, false);
+    paymentBody.replaceChildren(
+      makeDialogState({
+        title: "收款码暂时没有取来",
+        message: "可能是网络不太稳，请稍后再试一次。",
+        action: "再试一次",
+        actionAttribute: "data-payment-retry",
+      }),
+    );
+  }
+
+  async function loadServiceContent(kind) {
+    const request = serviceRequests[kind];
+    const sequence = ++request.sequence;
+    request.controller?.abort();
+    const controller = new AbortController();
+    request.controller = controller;
+    if (kind === "price") showPriceLoading();
+    else showPaymentLoading();
+    try {
+      const response = await fetch("/api/public/content", {
+        method: "GET",
+        headers: { Accept: "application/json" },
+        cache: "no-store",
+        signal: controller.signal,
+      });
+      let payload = null;
+      try {
+        payload = await response.json();
+      } catch {
+        payload = null;
+      }
+      if (sequence !== request.sequence || !response.ok) {
+        if (sequence === request.sequence && response.ok === false) {
+          if (kind === "price") renderPriceError();
+          else renderPaymentError();
+        }
+        return;
+      }
+      if (kind === "price") renderPriceContent(payload);
+      else renderPaymentContent(payload);
+    } catch (error) {
+      if (error?.name === "AbortError" || sequence !== request.sequence) return;
+      if (kind === "price") renderPriceError();
+      else renderPaymentError();
+    }
+  }
+
+  function openServiceDialog(kind, trigger) {
+    const dialog = serviceDialogs[kind];
+    if (!dialog || dialog.open) return;
+    dialog._serviceTrigger = trigger;
+    document.documentElement.classList.add("service-dialog-open");
+    dialog.showModal();
+    loadServiceContent(kind);
+  }
+
+  for (const button of document.querySelectorAll("[data-open-service]")) {
+    button.addEventListener("click", () => {
+      openServiceDialog(button.dataset.openService, button);
+    });
+  }
+
+  for (const dialog of Object.values(serviceDialogs)) {
+    if (!dialog) continue;
+    dialog.addEventListener("click", (event) => {
+      if (event.target === dialog) dialog.close();
+      if (event.target instanceof Element) {
+        const kind = dialog === serviceDialogs.price ? "price" : "payment";
+        const retryAttribute = kind === "price" ? "data-price-retry" : "data-payment-retry";
+        if (event.target.closest(`[${retryAttribute}]`)) loadServiceContent(kind);
+      }
+    });
+    dialog.addEventListener("close", () => {
+      const kind = dialog === serviceDialogs.price ? "price" : "payment";
+      serviceRequests[kind].sequence += 1;
+      serviceRequests[kind].controller?.abort();
+      serviceRequests[kind].controller = null;
+      if (![...Object.values(serviceDialogs)].some((item) => item?.open)) {
+        document.documentElement.classList.remove("service-dialog-open");
+      }
+      const trigger = dialog._serviceTrigger;
+      dialog._serviceTrigger = null;
+      if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus();
+    });
+  }
+  for (const button of document.querySelectorAll("[data-close-service-dialog]")) {
+    button.addEventListener("click", () => button.closest("dialog")?.close());
+  }
+
+  const initialQuery = new URLSearchParams(window.location.search).get("q");
+  if (initialQuery) {
+    const displayQuery = displayForm(initialQuery);
+    if (displayQuery) {
+      input.value = displayQuery;
+      runSearch(displayQuery, { updateUrl: false });
+    }
+  }
+})();
