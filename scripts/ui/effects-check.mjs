@@ -206,7 +206,7 @@ try {
   await mobileAdmin.screenshot({ path: SCREENSHOT("effects-admin-mobile"), fullPage: true });
   await mobileAdmin.close();
 
-  // ---- Public: 2 级命中展示 GIF；1 级、多结果不展示；切换查询会清除 ----
+  // ---- Public: 2 级命中时顶层浮层只播一遍；1 级、多结果不展示；切换查询会清除 ----
   const publicContext = await browser.newContext({
     viewport: { width: 390, height: 844 },
     deviceScaleFactor: 1,
@@ -216,6 +216,7 @@ try {
   observe(publicPage, "手机查询端特效");
   await publicPage.goto(`${origin}/`, { waitUntil: "networkidle" });
   await publicPage.locator("#name-input").fill("特效测试甲");
+  const effectTriggeredAt = Date.now();
   await publicPage.locator("#search-button").tap();
   await publicPage.locator(".ticket--result").waitFor();
   await publicPage.waitForFunction(() => {
@@ -230,6 +231,7 @@ try {
       position: style.position,
       pointerEvents: style.pointerEvents,
       zIndex: style.zIndex,
+      shellZIndex: getComputedStyle(document.querySelector(".fan-shell")).zIndex,
       ariaHidden: stage.getAttribute("aria-hidden"),
       width: Math.round(rect.width),
       height: Math.round(rect.height),
@@ -237,35 +239,56 @@ try {
   });
   assert.equal(activeStage.position, "fixed");
   assert.equal(activeStage.pointerEvents, "none");
-  assert.equal(activeStage.zIndex, "1");
+  assert.equal(activeStage.zIndex, "100");
+  assert.ok(Number(activeStage.zIndex) > Number(activeStage.shellZIndex), "特效浮层应位于页面内容之上");
   assert.equal(activeStage.ariaHidden, "true");
   assert.equal(activeStage.width, 390);
   assert.equal(activeStage.height, 844);
   const effectImage = publicPage.locator("#level-effect-image");
   assert.equal(await effectImage.evaluate((image) => image.naturalWidth), 64);
   assert.equal(await effectImage.evaluate((image) => image.naturalHeight), 36);
+  assert.equal(await effectImage.evaluate((image) => getComputedStyle(image).objectFit), "contain");
   await publicPage.screenshot({ path: SCREENSHOT("effects-public-level2"), fullPage: false });
+
+  // 两帧各 1 秒（无限循环 GIF）→ 应只播放约 2 秒后自动消失，不再常驻/循环
+  await publicPage.waitForFunction(() => document.querySelector("#level-effect-stage")?.hidden === true, null, {
+    timeout: 8000,
+  });
+  const elapsedMs = Date.now() - effectTriggeredAt;
+  assert.ok(elapsedMs >= 1200 && elapsedMs <= 6000, `单次特效自动消失时长异常: ${elapsedMs}ms`);
+  assert.equal(await publicPage.locator("#level-effect-image").getAttribute("src"), null);
+  await publicPage.waitForTimeout(500);
+  assert.equal(await publicPage.locator("#level-effect-stage").isHidden(), true, "特效播完后不应继续循环或残留");
 
   await publicPage.locator("#name-input").fill("普通测试甲");
   await publicPage.locator("#search-button").tap();
   await publicPage.locator(".ticket--result").waitFor();
-  await publicPage.waitForFunction(() => document.querySelector("#level-effect-stage")?.hidden === true);
+  await publicPage.waitForTimeout(300);
+  assert.equal(await publicPage.locator("#level-effect-stage").isHidden(), true);
   assert.equal(await publicPage.locator("#level-effect-image").getAttribute("src"), null);
 
   await publicPage.locator("#name-input").fill("多结果");
   await publicPage.locator("#search-button").tap();
   await publicPage.locator(".result-ledger").waitFor();
   assert.equal(await publicPage.locator(".ledger-row").count(), 2);
-  await publicPage.waitForFunction(() => document.querySelector("#level-effect-stage")?.hidden === true);
+  await publicPage.waitForTimeout(300);
+  assert.equal(await publicPage.locator("#level-effect-stage").isHidden(), true);
   assert.equal(await publicPage.locator(".ticket--result").count(), 0);
 
+  // 再次搜索命中：作为一次新的结果展示，再播放一遍
   await publicPage.locator("#name-input").fill("特效测试甲");
   await publicPage.locator("#search-button").tap();
   await publicPage.waitForFunction(() => {
     const stage = document.querySelector("#level-effect-stage");
     return stage && !stage.hidden && stage.classList.contains("is-active");
   });
-  results.push("查询端：2 级主票签展示 GIF 背景、1 级与多结果不展示、切换查询清除正常");
+  // 播放中切换查询：立即清除，不等播完
+  await publicPage.locator("#name-input").fill("普通测试甲");
+  await publicPage.locator("#search-button").tap();
+  await publicPage.locator(".ticket--result").waitFor();
+  await publicPage.waitForFunction(() => document.querySelector("#level-effect-stage")?.hidden === true);
+  assert.equal(await publicPage.locator("#level-effect-image").getAttribute("src"), null);
+  results.push("查询端：2 级命中在最上层播放一遍后自动消失、1 级与多结果不展示、切换查询立即清除");
 
   // 减少动态效果偏好：不播放 GIF
   const reducedContext = await browser.newContext({

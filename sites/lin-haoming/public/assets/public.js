@@ -21,6 +21,8 @@
   let currentController = null;
   let numberFrame = 0;
   let levelEffectSequence = 0;
+  let levelEffectObjectUrl = null;
+  let levelEffectTimers = [];
 
   function displayForm(value) {
     return String(value)
@@ -45,8 +47,18 @@
     return image;
   }
 
+  function clearLevelEffectTimers() {
+    for (const timer of levelEffectTimers) window.clearTimeout(timer);
+    levelEffectTimers = [];
+  }
+
   function clearLevelEffect() {
     levelEffectSequence += 1;
+    clearLevelEffectTimers();
+    if (levelEffectObjectUrl) {
+      URL.revokeObjectURL(levelEffectObjectUrl);
+      levelEffectObjectUrl = null;
+    }
     if (!levelEffectStage || !levelEffectImage) return;
     levelEffectStage.classList.remove("is-active");
     levelEffectStage.hidden = true;
@@ -55,24 +67,101 @@
     levelEffectImage.removeAttribute("src");
   }
 
-  function applyLevelEffect(level) {
+  /**
+   * 计算 GIF 完整播放一遍的时长（毫秒）：逐个读取图像帧并累加 Graphic Control Extension
+   * 的帧延迟；0/1 厘秒按浏览器惯例按 100ms 处理。解析失败返回 0。
+   */
+  function gifCycleDurationMs(buffer) {
+    const bytes = new Uint8Array(buffer);
+    if (bytes.length < 14) return 0;
+    const signature = String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5]);
+    if (signature !== "GIF87a" && signature !== "GIF89a") return 0;
+    const packed = bytes[10];
+    let position = 13;
+    if (packed & 0x80) position += 3 * (1 << ((packed & 0x07) + 1));
+    const skipSubBlocks = () => {
+      while (position < bytes.length) {
+        const size = bytes[position];
+        position += 1;
+        if (size === 0) break;
+        position += size;
+      }
+    };
+    let totalCentiseconds = 0;
+    let pendingDelay = 0;
+    let frames = 0;
+    while (position < bytes.length) {
+      const marker = bytes[position];
+      position += 1;
+      if (marker === 0x3b) break;
+      if (marker === 0x21) {
+        if (position >= bytes.length) break;
+        const label = bytes[position];
+        position += 1;
+        if (label === 0xf9 && bytes[position] === 4 && position + 4 <= bytes.length) {
+          pendingDelay = bytes[position + 2] | (bytes[position + 3] << 8);
+        }
+        skipSubBlocks();
+      } else if (marker === 0x2c) {
+        if (position + 9 > bytes.length) break;
+        const imagePacked = bytes[position + 8];
+        position += 9;
+        if (imagePacked & 0x80) position += 3 * (1 << ((imagePacked & 0x07) + 1));
+        if (position >= bytes.length) break;
+        position += 1; // LZW minimum code size
+        skipSubBlocks();
+        totalCentiseconds += pendingDelay <= 1 ? 10 : pendingDelay;
+        pendingDelay = 0;
+        frames += 1;
+      } else {
+        return 0;
+      }
+    }
+    return frames > 0 ? totalCentiseconds * 10 : 0;
+  }
+
+  async function applyLevelEffect(level) {
     clearLevelEffect();
     const numericLevel = Number(level);
     if (!canAnimate || !Number.isFinite(numericLevel) || numericLevel < 2) return;
     if (!levelEffectStage || !levelEffectImage) return;
     const sequence = levelEffectSequence;
-    levelEffectImage.onload = () => {
-      if (sequence !== levelEffectSequence) return;
-      levelEffectStage.hidden = false;
-      requestAnimationFrame(() => {
-        if (sequence === levelEffectSequence) levelEffectStage.classList.add("is-active");
+    try {
+      const response = await fetch(`/api/public/level-effects/${encodeURIComponent(String(numericLevel))}`, {
+        cache: "no-cache",
+        headers: { Accept: "image/gif" },
       });
-    };
-    levelEffectImage.onerror = () => {
+      if (sequence !== levelEffectSequence || !response.ok) {
+        try { await response.body?.cancel(); } catch { /* 忽略取消失败 */ }
+        return;
+      }
+      const buffer = await response.arrayBuffer();
       if (sequence !== levelEffectSequence) return;
-      clearLevelEffect();
-    };
-    levelEffectImage.src = `/api/public/level-effects/${encodeURIComponent(String(numericLevel))}`;
+      const durationMs = gifCycleDurationMs(buffer) || 6000;
+      const objectUrl = URL.createObjectURL(new Blob([buffer], { type: "image/gif" }));
+      if (sequence !== levelEffectSequence) {
+        URL.revokeObjectURL(objectUrl);
+        return;
+      }
+      levelEffectObjectUrl = objectUrl;
+      levelEffectImage.onload = () => {
+        if (sequence !== levelEffectSequence) return;
+        levelEffectStage.hidden = false;
+        requestAnimationFrame(() => {
+          if (sequence === levelEffectSequence) levelEffectStage.classList.add("is-active");
+        });
+        const hideTimer = window.setTimeout(() => {
+          if (sequence === levelEffectSequence) clearLevelEffect();
+        }, durationMs + 40);
+        levelEffectTimers.push(hideTimer);
+      };
+      levelEffectImage.onerror = () => {
+        if (sequence === levelEffectSequence) clearLevelEffect();
+      };
+      levelEffectImage.src = objectUrl;
+    } catch {
+      if (sequence === levelEffectSequence) clearLevelEffect();
+    }
   }
 
   function cancelNumberFrame() {

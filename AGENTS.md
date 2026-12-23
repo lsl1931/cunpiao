@@ -15,7 +15,7 @@
 - 站点配置来源：`sites/<siteId>/site.config.mjs`（站名、字段模式、端口、发布版本、镜像名等；`server` 字段仅为示例占位，请勿提交自己真实的服务器敏感信息）。
 - 站点前端各自放在 `sites/<siteId>/public/`；不要用一份 CSS 盲目覆盖另一站。
 - `simple` 模式：姓名 + 必填非负整数，无标签/附注；`extended` 模式：姓名 + 可空可负整数 + 标签(≤12字) + 附注(≤160字，无数字时附注必填)。
-- 展示等级与等级特效：`records.level` 为 1（默认普通无特效）或 2（带特效）；`level_effects` 仅 2 级可保存 GIF（`GIF87a`/`GIF89a`，≤10MB）。后台 `/admin/effects` 管理、接口 `/api/admin/level-effects`、公开字节接口 `/api/public/level-effects/2`。修改时须保持两站主题各自适配，等级数字不向粉丝展示，特效层仅用于主票签命中且不拦截点击、遵守 `prefers-reduced-motion`。
+- 展示等级与等级特效：`records.level` 为 1（默认普通无特效）或 2（带特效）；`level_effects` 仅 2 级可保存 GIF（`GIF87a`/`GIF89a`，≤10MB）。后台 `/admin/effects` 管理、接口 `/api/admin/level-effects`、公开字节接口 `/api/public/level-effects/2`。修改时须保持两站主题各自适配，等级数字不向粉丝展示；特效是**屏幕最上层浮层**，仅用于主票签命中且结果首次显示时**播放一遍后自动消失**（不得常驻背景或循环，不拦截点击、遵守 `prefers-reduced-motion`）。
 - 前端静态路径优先取 `sites/<siteId>/public`，发布包内回退到根 `public/`；不要在两处重复维护前端。
 
 ## 数据库红线

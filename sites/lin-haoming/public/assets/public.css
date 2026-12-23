@@ -2583,16 +2583,21 @@ html.service-dialog-open body {
   }
 }
 
-/* ---- 2 级命中时的背景 GIF 特效层（位于背景与内容之间，不拦截点击） ---- */
+/* ---- 2 级命中结果首次显示时的顶层一次性 GIF 特效（最上层浮层，播完自动消失） ---- */
 
 .level-effect-stage {
   position: fixed;
   inset: 0;
-  z-index: 1;
+  z-index: 100;
+  display: grid;
+  place-items: center;
   overflow: hidden;
+  padding:
+    env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+    env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
   pointer-events: none;
   opacity: 0;
-  transition: opacity 240ms ease;
+  transition: opacity 160ms ease;
 }
 
 .level-effect-stage.is-active {
@@ -2600,21 +2605,12 @@ html.service-dialog-open body {
 }
 
 .level-effect-image {
+  display: block;
   width: 100%;
   height: 100%;
-  object-fit: cover;
-  object-position: center;
-  opacity: 0.9;
-}
-
-.level-effect-stage::after {
-  position: absolute;
-  inset: 0;
-  background:
-    linear-gradient(180deg, rgba(18, 25, 82, 0.6) 0%, rgba(36, 46, 128, 0.34) 34%, rgba(40, 48, 140, 0.42) 68%, rgba(22, 26, 86, 0.6) 100%),
-    radial-gradient(ellipse at 50% 42%, transparent 28%, rgba(15, 20, 72, 0.3) 100%);
-  content: "";
+  object-fit: contain;
   pointer-events: none;
+  filter: drop-shadow(0 16px 40px rgba(12, 18, 72, 0.42));
 }
 
 @media (prefers-reduced-motion: reduce) {
