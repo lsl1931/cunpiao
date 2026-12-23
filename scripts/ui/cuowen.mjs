@@ -225,6 +225,28 @@ try {
   await phone.screenshot({ path: SCREENSHOT("public-mobile-matches"), fullPage: true });
   results.push("手机无结果与部分姓名多条匹配状态通过");
 
+  // The related rows shown below an exact ticket are clickable and use the same single-result flow.
+  assert.equal(
+    await phone.locator(".ledger-row").evaluateAll((rows) => rows.every((row) => row.tagName === "BUTTON" && row.type === "button")),
+    true,
+    "相关记录列表项应为可点击按钮",
+  );
+  await phone.locator('.ledger-row[data-search-name="小柚"]').click();
+  await phone.locator(".ticket--result").waitFor();
+  assert.equal(await phone.locator(".ticket-name").textContent(), "小柚");
+  await phone.waitForFunction(
+    () => document.querySelector(".ticket--result .ticket-number")?.textContent?.trim() === "-250",
+    null,
+    { timeout: 5000 },
+  );
+  assert.equal(await phone.locator(".result-ledger").count(), 0);
+  assert.equal(await phone.locator("#name-input").inputValue(), "小柚");
+  assert.equal(new URL(phone.url()).searchParams.get("q"), "小柚");
+  assert.equal(await phone.getByRole("button", { name: /返回/ }).count(), 0, "不保留返回列表按钮");
+  await phone.waitForTimeout(350);
+  await phone.screenshot({ path: SCREENSHOT("public-mobile-picked-result"), fullPage: true });
+  results.push("手机相关记录点击列表项进入同一套单人大票签流程（姓名、负数数字、地址同步、无返回按钮）通过");
+
   // Failed query exposes retry; retrying succeeds.
   let abortOnce = true;
   await phone.route("**/api/search?*", async (route) => {

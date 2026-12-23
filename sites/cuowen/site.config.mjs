@@ -15,7 +15,7 @@ export default {
   recordMode: "extended",
   recordModeLabel: "标签附注模式：姓名 + 可空可负整数数字 + 标签(≤12字) + 附注(≤160字)，无数字时附注必填",
 
-  releaseVersion: "2.2.1",
+  releaseVersion: "2.3.0",
   imageName: "cunpiao-cuowen",
   localPort: 3102,
   prodPort: 3000,

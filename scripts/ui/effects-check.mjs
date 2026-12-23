@@ -275,6 +275,32 @@ try {
   assert.equal(await publicPage.locator("#level-effect-stage").isHidden(), true);
   assert.equal(await publicPage.locator(".ticket--result").count(), 0);
 
+  // 从多结果列表点中 1 级用户：进入单人大票签，但不播放特效
+  await publicPage.locator('.ledger-row[data-search-name="多结果测试乙"]').click();
+  await publicPage.locator(".ticket--result").waitFor();
+  assert.equal(await publicPage.locator(".ticket-name").textContent(), "多结果测试乙");
+  await publicPage.waitForTimeout(300);
+  assert.equal(await publicPage.locator("#level-effect-stage").isHidden(), true);
+
+  // 从多结果列表点中 2 级用户：同样进入单人大票签，并触发一次顶层 GIF
+  await publicPage.locator("#name-input").fill("多结果");
+  await publicPage.locator("#search-button").tap();
+  await publicPage.locator(".result-ledger").waitFor();
+  await publicPage.locator('.ledger-row[data-search-name="多结果测试甲"]').click();
+  await publicPage.locator(".ticket--result").waitFor();
+  assert.equal(await publicPage.locator(".ticket-name").textContent(), "多结果测试甲");
+  assert.equal(await publicPage.locator(".result-ledger").count(), 0);
+  assert.equal(new URL(publicPage.url()).searchParams.get("q"), "多结果测试甲");
+  await publicPage.waitForFunction(() => {
+    const stage = document.querySelector("#level-effect-stage");
+    const image = document.querySelector("#level-effect-image");
+    return stage && !stage.hidden && stage.classList.contains("is-active") && image && image.naturalWidth > 0;
+  });
+  await publicPage.waitForFunction(() => document.querySelector("#level-effect-stage")?.hidden === true, null, {
+    timeout: 8000,
+  });
+  assert.equal(await publicPage.getByRole("button", { name: /返回/ }).count(), 0, "不保留返回列表按钮");
+
   // 再次搜索命中：作为一次新的结果展示，再播放一遍
   await publicPage.locator("#name-input").fill("特效测试甲");
   await publicPage.locator("#search-button").tap();
@@ -288,7 +314,7 @@ try {
   await publicPage.locator(".ticket--result").waitFor();
   await publicPage.waitForFunction(() => document.querySelector("#level-effect-stage")?.hidden === true);
   assert.equal(await publicPage.locator("#level-effect-image").getAttribute("src"), null);
-  results.push("查询端：2 级命中在最上层播放一遍后自动消失、1 级与多结果不展示、切换查询立即清除");
+  results.push("查询端：2 级命中在最上层播放一遍后自动消失、列表点中 2 级同样触发/1 级不触发、切换查询立即清除");
 
   // 减少动态效果偏好：不播放 GIF
   const reducedContext = await browser.newContext({

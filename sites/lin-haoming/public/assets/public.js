@@ -367,22 +367,27 @@
         "p",
         "",
         followsTicket
-          ? "如果不是你要找的人，可以再看看下面这些名字～"
-          : "看看哪一个才是你要找的那个名字呀～",
+          ? "如果不是你要找的人，点一下下面的名字就能查看他的票签～"
+          : "点一下名字，看看哪一个才是你要找的那个存票票签呀～",
       ),
     );
     head.append(mascot, copy);
 
     const ledger = make("ol", "result-ledger");
     for (const item of results) {
-      const row = make("li", "ledger-row");
+      const listItem = make("li", "ledger-item");
+      const row = make("button", "ledger-row");
+      row.type = "button";
+      row.dataset.searchName = item.name;
+      row.setAttribute("aria-label", `查看 ${item.name} 的存票票签`);
       const person = make("span", "ledger-person");
       const firstCharacter = Array.from(displayForm(item.name))[0] || "★";
       const avatar = make("span", "ledger-avatar", firstCharacter.toUpperCase());
       avatar.setAttribute("aria-hidden", "true");
       person.append(avatar, make("span", "ledger-name", item.name));
       row.append(person, make("span", "ledger-number", numberFormatter.format(item.number)));
-      ledger.append(row);
+      listItem.append(row);
+      ledger.append(listItem);
     }
     related.append(head, ledger);
     if (limited) {
@@ -503,6 +508,14 @@
 
   region.addEventListener("click", (event) => {
     if (!(event.target instanceof Element)) return;
+    const pick = event.target.closest("[data-search-name]");
+    if (pick) {
+      const name = displayForm(pick.dataset.searchName || "");
+      if (!name) return;
+      input.value = name;
+      runSearch(name, { blurOnMobile: true });
+      return;
+    }
     const retry = event.target.closest("[data-retry]");
     if (!retry) return;
     const query = displayForm(input.value);

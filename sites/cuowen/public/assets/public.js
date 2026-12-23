@@ -360,16 +360,20 @@
         "p",
         "",
         followsTicket
-          ? "若夜蝶引错了方向，可以再看看这些相近的名字。"
-          : "看看哪一个才是你要找的名字呀。",
+          ? "若夜蝶引错了方向，点一下下面的名字就能查看他的票签。"
+          : "点一下名字，看看哪一个才是你要找的那张夜蝶票签。",
       ),
     );
     head.append(emblem, copy);
 
     const ledger = make("ol", "result-ledger");
     for (const item of results) {
-      const row = make("li", "ledger-row");
-      const top = make("div", "ledger-top");
+      const listItem = make("li", "ledger-item");
+      const row = make("button", "ledger-row");
+      row.type = "button";
+      row.dataset.searchName = item.name;
+      row.setAttribute("aria-label", `查看 ${item.name} 的存票票签`);
+      const top = make("span", "ledger-top");
       const person = make("span", "ledger-person");
       const firstCharacter = Array.from(displayForm(item.name))[0] || "蝶";
       const avatar = make("span", "ledger-avatar", firstCharacter.toUpperCase());
@@ -386,9 +390,10 @@
       );
       row.append(top);
       if (hasNumber && item.detail) {
-        row.append(make("p", "ledger-detail", item.detail));
+        row.append(make("span", "ledger-detail", item.detail));
       }
-      ledger.append(row);
+      listItem.append(row);
+      ledger.append(listItem);
     }
     related.append(head, ledger);
     if (limited) {
@@ -544,6 +549,14 @@
 
   region.addEventListener("click", (event) => {
     if (!(event.target instanceof Element)) return;
+    const pick = event.target.closest("[data-search-name]");
+    if (pick) {
+      const name = displayForm(pick.dataset.searchName || "");
+      if (!name) return;
+      input.value = name;
+      runSearch(name, { blurOnMobile: true });
+      return;
+    }
     if (!event.target.closest("[data-retry]")) return;
     const query = displayForm(input.value);
     if (query) runSearch(query, { blurOnMobile: false });
