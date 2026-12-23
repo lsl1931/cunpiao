@@ -28,11 +28,12 @@ pnpm release:cuowen   # 副站发布包 dist/releases/cunpiao-cuowen-<版本>.zi
 ## 2. 数据库结构与首次迁移
 
 - 合并前的旧版数据库：林浩铭早期 `v1`（无价目表）或 `v2`（有价目表、纯数字）；错吻早期 `v3`（有标签/附注）。
-- 本版统一为 **`current_schema_version = 4`**：
-  - `records` 统一具备 `number`（可空可负整数范围）、`tag`、`detail` 列；`simple` 模式站点始终把 `tag`/`detail` 存为空串并在接口隐藏；
+- 本版统一为 **`current_schema_version = 5`**：
+  - `records` 统一具备 `number`（可空可负整数范围）、`tag`、`detail`、`level`（展示等级 1/2，默认 1，旧记录自动为 1 级）列；`simple` 模式站点始终把 `tag`/`detail` 存为空串并在接口隐藏；
+  - 新增 `level_effects` 表保存 2 级特效 GIF（`image/gif` BLOB，≤10MB，sha256 版本），与记录、价目、收款码一同随数据库备份/恢复；
   - 新增 `site_meta` 表，运行时写入并核对 `site_id`（`lin-haoming` 或 `cuowen`）；旧库依据原表结构判断归属，拿错站配置会拒绝迁移；
-  - 全部迁移在一个事务内完成，保留记录、价目、收款码图片、管理员密码哈希和会话。
-- 使用 Docker 命名卷的已有部署：卷非空时 Docker 不会用镜像内的初始种子覆盖卷内数据库；种子（`scripts/init-seed-db.mjs` 在 Docker 构建阶段生成，schema v4、无管理员）只用于全新空卷。
+  - 旧 v1/v2/v3 与上一版统一 v4 库均可直接就地迁移至 v5（`ALTER TABLE records ADD COLUMN level ... DEFAULT 1` / 重建旧列 / 建 `level_effects`）；全部迁移在一个事务内完成，保留记录、价目、收款码图片、等级特效、管理员密码哈希和会话。
+- 使用 Docker 命名卷的已有部署：卷非空时 Docker 不会用镜像内的初始种子覆盖卷内数据库；种子（`scripts/init-seed-db.mjs` 在 Docker 构建阶段生成，schema v5、无管理员）只用于全新空卷。
 
 ## 3. 标准上线步骤（每次只操作一站）
 
@@ -58,9 +59,10 @@ sudo unzip -o /tmp/cunpiao-lin-haoming-<版本>.zip
 
 # 同步到运行目录，但保护 .env、backups、storage、art-incoming
 cd /opt/cunpiao/app
-sudo rsync -a \
+sudo rsync -a --checksum \
   --exclude='.env' --exclude='backups/' --exclude='storage/' --exclude='art-incoming/' \
   /opt/cunpiao/releases/<版本标签>/cunpiao/ /opt/cunpiao/app/
+# 必须带 --checksum（或 --ignore-times）：不能只靠 size+mtime；相同大小且 mtime 相同的已改文件（如 docker-compose.yml）会被旧方式跳过。
 
 # 确认 .env 未被改动（哈希与部署前一致），然后构建并启动
 sha256sum .env
@@ -77,23 +79,24 @@ sudo docker compose logs --tail=80 cunpiao
 2. **站点身份**：打开首页确认标题、站名、Logo 与主题是目标站点的，不混入另一站名称。
 3. **数据核对**：随机查几个姓名，确认存票数字与升级前一致；登录管理后台核对记录总数不变（升级前可记下条数），字段结构符合本站模式（simple 不出现多余标签/附注字段；extended 仍正常展示标签与附注）。
 4. **价目与收款码**：`/admin/content` 与前台弹窗确认原有价目、已上传收款码原图仍在、显示正常（可对比升级前后图片 SHA256）。如本站从未上传收款码，应显示「尚未上传」空状态，面板切换正常隐藏。
-5. **归档**：更新对应站点 `README.md` 与总览的线上版本、并打 Git 标签（例如 `deployed-<站点>-<版本>`）。
+5. **展示等级与等级特效**：后台 `/admin/effects` 可打开，1 级固定无特效、2 级显示当前 GIF 状态；记录编辑弹窗「展示等级」默认 1 级。升级前已有 2 级记录与特效应保留；不要在验收时擅自改动真实粉丝等级或上传真实素材。
+6. **归档**：更新对应站点 `README.md` 与总览的线上版本、并打 Git 标签（例如 `deployed-<站点>-<版本>`）。
 
 ## 5. 回滚
 
-统一版运行后数据库已是 v4；**合并前旧镜像（如仅支持 v2/v3）看到 v4 会拒绝启动**，所以不能只把镜像 tag 切回旧版就直接启动。
+统一版运行后数据库已是 v5；**所有更早版本镜像（最高支持 v2/v3/v4）看到 v5 都会拒绝启动**，所以不能只把镜像 tag 切回旧版就直接启动。
 
 ### 场景 A（首选）：仅界面/业务逻辑问题，无需回退数据库
 
-直接回退到前一个兼容 v4 的统一版本（重新打包发布，或改回上一镜像标签），不用动数据库，数据不丢。`docker compose up -d` 即可。
+若当前已有与 v5 兼容的先前/修复版本（保持 `CURRENT_SCHEMA_VERSION = 5`），直接重新打包发布或改回该镜像标签，不用动数据库，数据不丢。当前第一次上线 v5 尚无更早的兼容版本，请前向修复或走场景 B。
 
-### 场景 B：必须退回合并前旧镜像
+### 场景 B：必须退回旧镜像（v5 之前的版本）
 
 必须先恢复升级前备份再切旧镜像：
 
 ```bash
 cd /opt/cunpiao/app
-# 1) 把当前 v4 库再备份一份留底（万一之后要找回上线后改动）
+# 1) 把当前 v5 库再备份一份留底（万一之后要找回上线后改动）
 sudo bash scripts/docker-backup.sh
 
 # 2) 用统一镜像的校验脚本核对备份归属与完整性
@@ -115,7 +118,7 @@ sudo docker run --rm --user root \
     chmod 640 /app/storage/tickets.sqlite3
   '
 
-# 4) 在 .env 中把 CUNPIAO_IMAGE 设为你的旧镜像标签，如 cunpiao:1.0.0，然后：
+# 4) 在 .env 中把 CUNPIAO_IMAGE 设为你的旧镜像标签（v5 之前的版本，如上一统一版或合并前旧镜像），然后：
 sudo docker compose up -d --no-build
 sudo docker compose ps
 ```

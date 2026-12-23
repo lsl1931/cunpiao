@@ -39,10 +39,13 @@
   const recordSaveLabel = recordSave.querySelector(".save-label");
   const recordName = document.getElementById("record-name");
   const recordNumber = document.getElementById("record-number");
+  const recordLevel = document.getElementById("record-level");
   const recordNameField = document.getElementById("record-name-field");
   const recordNumberField = document.getElementById("record-number-field");
+  const recordLevelField = document.getElementById("record-level-field");
   const recordNameError = document.getElementById("record-name-error");
   const recordNumberError = document.getElementById("record-number-error");
+  const recordLevelError = document.getElementById("record-level-error");
   const recordFormError = document.getElementById("record-form-error");
 
   const deleteDialog = document.getElementById("delete-dialog");
@@ -291,7 +294,13 @@
       const row = make("tr");
       row.dataset.recordId = String(item.id);
 
-      const nameCell = make("td", "cell-name", item.name);
+      const nameCell = make("td", "cell-name");
+      nameCell.append(make("span", "record-name-text", item.name));
+      if (Number(item.level) === 2) {
+        const levelBadge = make("span", "level-badge level-badge--2", "2 级");
+        levelBadge.title = "查询命中时展示等级特效";
+        nameCell.append(levelBadge);
+      }
       const numberCell = make("td", "cell-number", numberFormatter.format(item.number));
 
       const updatedCell = make("td", "cell-updated");
@@ -419,6 +428,7 @@
   function clearRecordFormErrors() {
     clearFieldError(recordNameField, recordName, recordNameError);
     clearFieldError(recordNumberField, recordNumber, recordNumberError);
+    clearFieldError(recordLevelField, recordLevel, recordLevelError);
     recordFormError.hidden = true;
     recordFormError.textContent = "";
   }
@@ -457,17 +467,23 @@
       setFieldError(recordNumberField, recordNumber, recordNumberError, number.error);
       firstInvalid ??= recordNumber;
     }
+    const levelValue = Number(recordLevel.value);
+    if (![1, 2].includes(levelValue)) {
+      setFieldError(recordLevelField, recordLevel, recordLevelError, "等级只能是 1 级或 2 级。");
+      firstInvalid ??= recordLevel;
+    }
     if (firstInvalid) {
       firstInvalid.focus();
       return null;
     }
-    return { name, number: number.value };
+    return { name, number: number.value, level: levelValue };
   }
 
   function setRecordSaving(value) {
     recordSubmitting = value;
     recordName.disabled = value;
     recordNumber.disabled = value;
+    recordLevel.disabled = value;
     recordClose.disabled = value;
     recordCancel.disabled = value;
     recordSave.disabled = value;
@@ -496,6 +512,7 @@
       recordName.value = record.name;
       recordNumber.value = String(record.number);
     }
+    recordLevel.value = String(record ? (record.level ?? 1) : 1);
     recordDialog.showModal();
     document.documentElement.classList.add("dialog-open");
     requestAnimationFrame(() => {
@@ -520,6 +537,7 @@
     recordForm.reset();
     recordName.disabled = false;
     recordNumber.disabled = false;
+    recordLevel.disabled = false;
     recordClose.disabled = false;
     recordCancel.disabled = false;
     recordSave.disabled = false;
@@ -539,6 +557,10 @@
   });
   recordNumber.addEventListener("input", () => {
     clearFieldError(recordNumberField, recordNumber, recordNumberError);
+    recordFormError.hidden = true;
+  });
+  recordLevel.addEventListener("change", () => {
+    clearFieldError(recordLevelField, recordLevel, recordLevelError);
     recordFormError.hidden = true;
   });
 
@@ -582,6 +604,9 @@
         if (error.fields.name) setFieldError(recordNameField, recordName, recordNameError, error.fields.name);
         if (error.fields.number) {
           setFieldError(recordNumberField, recordNumber, recordNumberError, error.fields.number);
+        }
+        if (error.fields.level) {
+          setFieldError(recordLevelField, recordLevel, recordLevelError, error.fields.level);
         }
         recordName.focus();
       } else if (error?.status === 404) {

@@ -553,7 +553,7 @@ try {
   );
   await mobileAdmin.evaluate(() => document.fonts.ready);
   await noHorizontalOverflow(mobileAdmin, "手机内容管理页");
-  assert.equal(await mobileAdmin.locator(".admin-tab").count(), 2);
+  assert.equal(await mobileAdmin.locator(".admin-tab").count(), 3);
   const mobileTouch = await mobileAdmin.evaluate(() => ({
     addPrice: document.querySelector("#add-price-button").getBoundingClientRect().height,
     edit: document.querySelector('[data-price-action="edit"]').getBoundingClientRect().height,

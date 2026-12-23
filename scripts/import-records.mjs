@@ -48,7 +48,13 @@ try {
   if (!Array.isArray(payload.records)) throw new Error("输入文件缺少 records 数组。");
   const checkedRecords = payload.records.map((record, index) => {
     const checked = validateRecordInput(
-      { name: record.name, number: record.number, tag: record.tag, detail: record.detail },
+      {
+        name: record.name,
+        number: record.number,
+        tag: record.tag,
+        detail: record.detail,
+        level: record.level,
+      },
       config.recordMode,
     );
     if (!checked.ok) {

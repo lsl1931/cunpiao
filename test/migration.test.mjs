@@ -56,6 +56,15 @@ function baseSql() {
   `;
 }
 
+function siteMetaSql() {
+  return `
+    CREATE TABLE site_meta (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL
+    );
+  `;
+}
+
 async function makeLegacyDb(filePath, kind) {
   const db = new DatabaseSync(filePath);
   const now = new Date().toISOString();
@@ -110,6 +119,28 @@ async function makeLegacyDb(filePath, kind) {
       ${contentTablesSql()}
       PRAGMA user_version = 3;
     `);
+  } else if (kind === "lin-v4" || kind === "cuowen-v4") {
+    db.exec(`
+      ${baseSql()}
+      CREATE TABLE records (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL CHECK (length(trim(name)) BETWEEN 1 AND 40),
+        name_key TEXT NOT NULL UNIQUE CHECK (length(name_key) BETWEEN 1 AND 40),
+        number INTEGER CHECK (number IS NULL OR (typeof(number) = 'integer' AND number BETWEEN -999999999999 AND 999999999999)),
+        tag TEXT NOT NULL DEFAULT '' CHECK (length(tag) <= 12),
+        detail TEXT NOT NULL DEFAULT '' CHECK (length(detail) <= 160),
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        CHECK (number IS NOT NULL OR length(trim(detail)) > 0)
+      );
+      ${contentTablesSql()}
+      ${siteMetaSql()}
+      PRAGMA user_version = 4;
+    `);
+    db.prepare("INSERT INTO site_meta (key, value) VALUES ('site_id', ?)")
+      .run(kind === "lin-v4" ? "lin-haoming" : "cuowen");
+    db.prepare("INSERT INTO price_items (name, price_text, note, sort_order, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)")
+      .run("v4 原有价目", "¥20", "升级 v5 前已有", 0, now, now);
   }
 
   db.prepare("INSERT INTO admins (username, password_hash, created_at) VALUES (?, ?, ?)").run("admin", passwordHash, now);
@@ -118,9 +149,12 @@ async function makeLegacyDb(filePath, kind) {
     .run("tok-hash", adminId, "csrf", Date.now(), Date.now() + 3600_000);
 
   for (let i = 1; i <= 99; i += 1) {
-    if (kind === "cuowen-v3") {
+    if (kind === "cuowen-v3" || kind === "cuowen-v4") {
       db.prepare("INSERT INTO records (name, name_key, number, tag, detail, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
         .run(`错吻票友${i}`, `错吻票友${i}`, i === 2 ? -250 : (i === 3 ? null : i * 10), i === 1 ? "吉" : "", i === 3 ? "插队状态" : "", now, now);
+    } else if (kind === "lin-v4") {
+      db.prepare("INSERT INTO records (name, name_key, number, tag, detail, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
+        .run(`浩铭票友${i}`, `浩铭票友${i}`, i * 10, "", "", now, now);
     } else {
       db.prepare("INSERT INTO records (name, name_key, number, created_at, updated_at) VALUES (?, ?, ?, ?, ?)")
         .run(`浩铭票友${i}`, `浩铭票友${i}`, i * 10, now, now);
@@ -141,7 +175,7 @@ function readRawMeta(filePath) {
   }
 }
 
-test("林浩铭线上 v2 库（已有价目表）就地升级 v4：记录、价目、密码与登录完整保留", async (t) => {
+test("林浩铭旧 v2 库（已有价目表）就地升级 v5：记录、价目、密码与登录完整保留", async (t) => {
   const dir = mkdtempSync(join(tmpdir(), "cunpiao-mig-lin-"));
   const file = join(dir, "live.sqlite3");
   await makeLegacyDb(file, "lin-v2");
@@ -174,7 +208,7 @@ test("林浩铭线上 v2 库（已有价目表）就地升级 v4：记录、价�
   });
 
   const found = await (await fetch(`${origin}/api/search?q=浩铭票友1`)).json();
-  assert.deepEqual(found.results[0], { name: "浩铭票友1", number: 10 });
+  assert.deepEqual(found.results[0], { name: "浩铭票友1", number: 10, level: 1 });
 
   const login = await fetch(`${origin}/api/admin/login`, {
     method: "POST",
@@ -184,10 +218,10 @@ test("林浩铭线上 v2 库（已有价目表）就地升级 v4：记录、价�
   assert.equal(login.status, 200);
 
   const adminList = store.listRecords({ query: "浩铭票友1" });
-  assert.deepEqual(Object.keys(adminList.items[0]).sort(), ["createdAt", "id", "name", "number", "updatedAt"]);
+  assert.deepEqual(Object.keys(adminList.items[0]).sort(), ["createdAt", "id", "level", "name", "number", "updatedAt"]);
 });
 
-test("错吻 v3 库就地升级 v4：负数、空数字、标签与附注全部保留", async (t) => {
+test("错吻旧 v3 库就地升级 v5：负数、空数字、标签与附注全部保留", async (t) => {
   const dir = mkdtempSync(join(tmpdir(), "cunpiao-mig-cw-"));
   const file = join(dir, "live.sqlite3");
   await makeLegacyDb(file, "cuowen-v3");
@@ -202,9 +236,52 @@ test("错吻 v3 库就地升级 v4：负数、空数字、标签与附注全部�
   assert.equal(nullItem.number, null);
   assert.equal(nullItem.detail, "插队状态");
   assert.equal(store.searchPublic("错吻票友1").results[0].tag, "吉");
+  assert.equal(store.searchPublic("错吻票友2").results[0].level, 1);
 });
 
-test("防串库红线：两站旧库与已盖章 v4 库双向拒绝混用，且拒绝时原库不被改动", async (t) => {
+test("统一平台 v4 库（两站）就地升级 v5：旧记录默认 1 级，原数据与 2 级特效均可保留", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "cunpiao-mig-v4-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  for (const item of [
+    { kind: "lin-v4", siteId: "lin-haoming", recordMode: "simple", wrong: "cuowen" },
+    { kind: "cuowen-v4", siteId: "cuowen", recordMode: "extended", wrong: "lin-haoming" },
+  ]) {
+    const file = join(dir, `${item.kind}.sqlite3`);
+    await makeLegacyDb(file, item.kind);
+    // 升级前：拿错站配置打开 v4 库必须拒绝，且原库不被修改
+    assert.throws(
+      () => new TicketStore(file, { siteId: item.wrong }),
+      /站点身份不匹配|防串库/u,
+    );
+    assert.deepEqual(readRawMeta(file), { userVersion: 4, count: 99 });
+
+    const store = new TicketStore(file, { siteId: item.siteId, recordMode: item.recordMode });
+    assert.equal(store.db.prepare("PRAGMA user_version").get().user_version, CURRENT_SCHEMA_VERSION);
+    assert.equal(store.readSiteId(), item.siteId);
+    assert.equal(store.listRecords({ pageSize: 100 }).total, 99);
+    assert.ok(store.listRecords({ pageSize: 100 }).items.every((row) => row.level === 1));
+    assert.equal(store.listPriceItems()[0].name, "v4 原有价目");
+    assert.deepEqual(store.listLevelEffects(), {
+      2: { available: false, version: null, updatedAt: null, mime: null, byteSize: 0 },
+    });
+
+    const gif = Buffer.from("GIF89a" + "v4-to-v5-effect-test", "ascii");
+    store.createRecord({ name: "升级后2级测试", number: 10, level: 2 });
+    store.upsertLevelEffect(2, { mime: "image/gif", image: gif, sha256: "b".repeat(64) });
+    store.close();
+
+    const reopened = new TicketStore(file, { siteId: item.siteId, recordMode: item.recordMode });
+    try {
+      assert.equal(reopened.searchPublic("升级后2级测试").results[0].level, 2);
+      assert.deepEqual(reopened.getLevelEffect(2).image, gif);
+      assert.equal(reopened.readSiteId(), item.siteId);
+    } finally {
+      reopened.close();
+    }
+  }
+});
+
+test("防串库红线：两站旧库与已盖章 v5 库双向拒绝混用，且拒绝时原库不被改动", async (t) => {
   const dir = mkdtempSync(join(tmpdir(), "cunpiao-guard-"));
   const linFile = join(dir, "lin.sqlite3");
   const cwFile = join(dir, "cuowen.sqlite3");
@@ -226,7 +303,7 @@ test("防串库红线：两站旧库与已盖章 v4 库双向拒绝混用，且�
   );
   assert.deepEqual(readRawMeta(cwFile), { userVersion: 3, count: 99 });
 
-  // 3. 各自用正确配置升级到 v4 后，表结构完全一致，仍靠 site_meta 拒绝对方站点启动！
+  // 3. 各自用正确配置升级到 v5 后，表结构完全一致，仍靠 site_meta 拒绝对方站点启动！
   const linStore = new TicketStore(linFile, { siteId: "lin-haoming", recordMode: "simple" });
   linStore.close();
   const cwStore = new TicketStore(cwFile, { siteId: "cuowen", recordMode: "extended" });
@@ -277,13 +354,13 @@ test("verify-backup.mjs：拦截错站备份与无管理员备份，且不在备
   assert.deepEqual(readdirSync(dir).sort(), ["lin-backup.sqlite3", "no-admin.sqlite3"]);
 });
 
-test("init-seed-db.mjs：按站点生成 v4 种子并拒绝不符合本站规则的初始记录", (t) => {
+test("init-seed-db.mjs：按站点生成 v5 种子（支持可选 level）并拒绝不符合本站规则的初始记录", (t) => {
   const dir = mkdtempSync(join(tmpdir(), "cunpiao-seed-test-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const script = join(ROOT, "scripts/init-seed-db.mjs");
   const recordsJson = join(dir, "seed.json");
   writeFileSync(recordsJson, JSON.stringify({
-    records: [{ name: "测试负票", number: -50, tag: "折", detail: "扣减" }],
+    records: [{ name: "测试负票", number: -50, tag: "折", detail: "扣减", level: 2 }],
   }), "utf8");
 
   const cwSeed = join(dir, "cuowen-seed.sqlite3");
@@ -292,7 +369,9 @@ test("init-seed-db.mjs：按站点生成 v4 种子并拒绝不符合本站规则
   const store = new TicketStore(cwSeed, { siteId: "cuowen", recordMode: "extended" });
   assert.equal(store.adminCount(), 0);
   assert.equal(store.readSiteId(), "cuowen");
+  assert.equal(store.db.prepare("PRAGMA user_version").get().user_version, CURRENT_SCHEMA_VERSION);
   assert.equal(store.searchPublic("测试负票").results[0].number, -50);
+  assert.equal(store.searchPublic("测试负票").results[0].level, 2);
   store.close();
 
   // 同样的负数种子不能用于林浩铭主站（构建期直接失败，防止带错初始数据上线）。

@@ -1,7 +1,13 @@
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { nameKey, normalizeQuery } from "./validation.mjs";
+import {
+  DEFAULT_RECORD_LEVEL,
+  EFFECT_LEVELS,
+  MAX_EFFECT_GIF_BYTES,
+  nameKey,
+  normalizeQuery,
+} from "./validation.mjs";
 
 export class DuplicateNameError extends Error {
   constructor(existing) {
@@ -33,7 +39,7 @@ export class InvalidPriceOrderError extends Error {
 }
 
 export const PAYMENT_PROVIDERS = ["wechat", "alipay"];
-export const CURRENT_SCHEMA_VERSION = 4;
+export const CURRENT_SCHEMA_VERSION = 5;
 
 function tableExists(db, tableName) {
   return Boolean(
@@ -79,12 +85,13 @@ export class TicketStore {
   }
 
   /**
-   * 统一数据库结构（user_version = 4）：
-   * - records 统一具备 number(可空/可负有符号范围)、tag、detail 列；
+   * 统一数据库结构（user_version = 5）：
+   * - records 具备 number(可空/可负有符号范围)、tag、detail、level(展示等级 1/2) 列；
    *   simple 站点通过 recordMode 校验保证 number 为非负整数且 tag/detail 恒为空串。
-   * - 新增 site_meta 表记录数据库归属（site_id），启动时与期望 siteId 严格核对，防串库。
+   * - level_effects 保存各等级特效（目前仅 2 级可上传 GIF 动画），BLOB 随备份迁移。
+   * - site_meta 表记录数据库归属（site_id），启动时与期望 siteId 严格核对，防串库。
    * - 兼容旧库就地升级：v1（小八早期无内容表）、v2（林浩铭纯数字库，或错吻早期带标签库）、
-   *   v3（错吻夜蝶库）均在保留记录、管理员与会话的前提下原子迁移到 v4。
+   *   v3（错吻夜蝶库）、v4（统一平台初版）均在保留记录、管理员、会话、价目与收款码的前提下原子迁移到 v5。
    */
   migrate() {
     const { user_version: version } = this.db.prepare("PRAGMA user_version").get();
@@ -103,6 +110,7 @@ export class TicketStore {
         ${this.baseTablesSql()}
         ${this.recordsTableSql()}
         ${this.contentTablesSql()}
+        ${this.levelEffectsTableSql()}
         ${this.siteMetaTableSql()}
         PRAGMA user_version = ${CURRENT_SCHEMA_VERSION};
         COMMIT;
@@ -121,7 +129,10 @@ export class TicketStore {
     if (version < CURRENT_SCHEMA_VERSION) {
       const columns = tableColumns(this.db, "records");
       const hasTagDetail = columns.includes("tag") && columns.includes("detail");
-      const originSiteId = hasTagDetail ? "cuowen" : "lin-haoming";
+      const legacyPreV4 = version < 4;
+      // v1–v3 没有 site_meta，按旧表是否已有 tag/detail 推断归属；
+      // v4 起两站表结构一致，必须以已写入的 site_meta 为准，不再用列结构猜站点。
+      const originSiteId = legacyPreV4 ? (hasTagDetail ? "cuowen" : "lin-haoming") : (storedSiteId || this.expectedSiteId || "lin-haoming");
 
       if (!storedSiteId && this.expectedSiteId && originSiteId !== this.expectedSiteId) {
         const originLabel = originSiteId === "cuowen" ? "错吻（含标签/附注列）" : "林浩铭（纯数字列）";
@@ -136,16 +147,19 @@ export class TicketStore {
         this.db.exec(`
           ${this.baseTablesSql()}
           ${this.contentTablesSql()}
+          ${this.levelEffectsTableSql()}
           ${this.siteMetaTableSql()}
         `);
         if (!columns.includes("tag") || !columns.includes("detail")) {
           this.db.exec(`
             ALTER TABLE records RENAME TO records_legacy_migrate;
             ${this.recordsTableSql()}
-            INSERT INTO records (id, name, name_key, number, tag, detail, created_at, updated_at)
-              SELECT id, name, name_key, number, '', '', created_at, updated_at FROM records_legacy_migrate;
+            INSERT INTO records (id, name, name_key, number, tag, detail, level, created_at, updated_at)
+              SELECT id, name, name_key, number, '', '', 1, created_at, updated_at FROM records_legacy_migrate;
             DROP TABLE records_legacy_migrate;
           `);
+        } else if (!columns.includes("level")) {
+          this.db.exec("ALTER TABLE records ADD COLUMN level INTEGER NOT NULL DEFAULT 1 CHECK (level IN (1,2));");
         }
         this.db.exec(`PRAGMA user_version = ${CURRENT_SCHEMA_VERSION};`);
         this.db
@@ -159,7 +173,7 @@ export class TicketStore {
       return;
     }
 
-    // 已是 v4：若此前未盖章（例如脚本不带 siteId 打开过）而本次显式指定了站点，则补盖站点标记。
+    // 已是当前版本：若此前未盖章（例如脚本不带 siteId 打开过）而本次显式指定了站点，则补盖站点标记。
     this.db.exec(this.siteMetaTableSql());
     if (!storedSiteId && this.expectedSiteId) {
       this.writeSiteId(this.expectedSiteId);
@@ -204,6 +218,7 @@ export class TicketStore {
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         name TEXT NOT NULL CHECK (length(trim(name)) BETWEEN 1 AND 40),
         name_key TEXT NOT NULL UNIQUE CHECK (length(name_key) BETWEEN 1 AND 40),
+        level INTEGER NOT NULL DEFAULT 1 CHECK (level IN (1,2)),
         number INTEGER CHECK (
           number IS NULL OR (
             typeof(number) = 'integer' AND number BETWEEN -999999999999 AND 999999999999
@@ -244,6 +259,19 @@ export class TicketStore {
         mime TEXT NOT NULL CHECK (mime IN ('image/png', 'image/jpeg', 'image/webp')),
         image BLOB NOT NULL CHECK (length(image) BETWEEN 1 AND 3145728),
         byte_size INTEGER NOT NULL CHECK (byte_size BETWEEN 1 AND 3145728),
+        sha256 TEXT NOT NULL CHECK (length(sha256) = 64),
+        updated_at TEXT NOT NULL
+      );
+    `;
+  }
+
+  levelEffectsTableSql() {
+    return `
+      CREATE TABLE IF NOT EXISTS level_effects (
+        level INTEGER PRIMARY KEY CHECK (level IN (1,2)),
+        mime TEXT NOT NULL CHECK (mime = 'image/gif'),
+        image BLOB NOT NULL CHECK (length(image) BETWEEN 1 AND ${MAX_EFFECT_GIF_BYTES}),
+        byte_size INTEGER NOT NULL CHECK (byte_size BETWEEN 1 AND ${MAX_EFFECT_GIF_BYTES}),
         sha256 TEXT NOT NULL CHECK (length(sha256) = 64),
         updated_at TEXT NOT NULL
       );
@@ -339,7 +367,7 @@ export class TicketStore {
     );
     const rows = this.db
       .prepare(
-        `SELECT name, number, tag, detail
+        `SELECT name, number, tag, detail, level
          FROM records
          WHERE instr(name_key, ?) > 0
          ORDER BY CASE WHEN name_key = ? THEN 0 WHEN instr(name_key, ?) = 1 THEN 1 ELSE 2 END,
@@ -358,10 +386,11 @@ export class TicketStore {
 
   formatPublicRow(row) {
     const number = row.number === null ? null : Number(row.number);
+    const level = Number(row.level ?? DEFAULT_RECORD_LEVEL);
     if (this.extendedRecords) {
-      return { name: row.name, number, tag: row.tag ?? "", detail: row.detail ?? "" };
+      return { name: row.name, number, tag: row.tag ?? "", detail: row.detail ?? "", level };
     }
-    return { name: row.name, number };
+    return { name: row.name, number, level };
   }
 
   formatAdminRow(row) {
@@ -370,6 +399,7 @@ export class TicketStore {
       id: Number(row.id),
       name: row.name,
       number: row.number === null ? null : Number(row.number),
+      level: Number(row.level ?? DEFAULT_RECORD_LEVEL),
     };
     if (this.extendedRecords) {
       base.tag = row.tag ?? "";
@@ -393,7 +423,7 @@ export class TicketStore {
     );
     const rows = this.db
       .prepare(
-        `SELECT id, name, number, tag, detail, created_at AS createdAt, updated_at AS updatedAt
+        `SELECT id, name, number, tag, detail, level, created_at AS createdAt, updated_at AS updatedAt
          FROM records ${where}
          ORDER BY updated_at DESC, id DESC
          LIMIT ? OFFSET ?`,
@@ -411,7 +441,7 @@ export class TicketStore {
   getRecord(id) {
     const row = this.db
       .prepare(
-        "SELECT id, name, number, tag, detail, created_at AS createdAt, updated_at AS updatedAt FROM records WHERE id = ?",
+        "SELECT id, name, number, tag, detail, level, created_at AS createdAt, updated_at AS updatedAt FROM records WHERE id = ?",
       )
       .get(id);
     return this.formatAdminRow(row);
@@ -419,25 +449,26 @@ export class TicketStore {
 
   getRecordByKey(key) {
     const row = this.db
-      .prepare("SELECT id, name, number, tag, detail FROM records WHERE name_key = ?")
+      .prepare("SELECT id, name, number, tag, detail, level FROM records WHERE name_key = ?")
       .get(key);
     return this.formatAdminRow(row);
   }
 
-  createRecord({ name, number, tag = "", detail = "" }) {
+  createRecord({ name, number, tag = "", detail = "", level = DEFAULT_RECORD_LEVEL }) {
     const key = nameKey(name);
     const existing = this.getRecordByKey(key);
     if (existing) throw new DuplicateNameError(existing);
     const storedTag = this.extendedRecords ? tag : "";
     const storedDetail = this.extendedRecords ? detail : "";
+    const storedLevel = level ?? DEFAULT_RECORD_LEVEL;
     const timestamp = nowIso();
     let result;
     try {
       result = this.db
         .prepare(
-          "INSERT INTO records (name, name_key, number, tag, detail, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+          "INSERT INTO records (name, name_key, number, tag, detail, level, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
         )
-        .run(name, key, number, storedTag, storedDetail, timestamp, timestamp);
+        .run(name, key, number, storedTag, storedDetail, storedLevel, timestamp, timestamp);
     } catch (error) {
       if (isUniqueConstraint(error)) {
         throw new DuplicateNameError(this.getRecordByKey(key));
@@ -447,7 +478,7 @@ export class TicketStore {
     return this.getRecord(Number(result.lastInsertRowid));
   }
 
-  updateRecord(id, { name, number, tag = "", detail = "" }) {
+  updateRecord(id, { name, number, tag = "", detail = "", level }) {
     const current = this.getRecord(id);
     if (!current) throw new RecordNotFoundError();
     const key = nameKey(name);
@@ -455,12 +486,13 @@ export class TicketStore {
     if (sameKey && sameKey.id !== id) throw new DuplicateNameError(sameKey);
     const storedTag = this.extendedRecords ? tag : "";
     const storedDetail = this.extendedRecords ? detail : "";
+    const storedLevel = level === undefined ? current.level : level;
     try {
       this.db
         .prepare(
-          "UPDATE records SET name = ?, name_key = ?, number = ?, tag = ?, detail = ?, updated_at = ? WHERE id = ?",
+          "UPDATE records SET name = ?, name_key = ?, number = ?, tag = ?, detail = ?, level = ?, updated_at = ? WHERE id = ?",
         )
-        .run(name, key, number, storedTag, storedDetail, nowIso(), id);
+        .run(name, key, number, storedTag, storedDetail, storedLevel, nowIso(), id);
     } catch (error) {
       if (isUniqueConstraint(error)) {
         throw new DuplicateNameError(this.getRecordByKey(key));
@@ -642,5 +674,73 @@ export class TicketStore {
   deletePaymentCode(provider) {
     if (!PAYMENT_PROVIDERS.includes(provider)) return false;
     return this.db.prepare("DELETE FROM payment_codes WHERE provider = ?").run(provider).changes > 0;
+  }
+
+  // ---- Level effects (GIF animations by display level) -------------------
+
+  listLevelEffects() {
+    const result = {};
+    for (const level of EFFECT_LEVELS) {
+      result[level] = { available: false, version: null, updatedAt: null, mime: null, byteSize: 0 };
+    }
+    const rows = this.db
+      .prepare("SELECT level, mime, byte_size AS byteSize, sha256, updated_at AS updatedAt FROM level_effects")
+      .all();
+    for (const row of rows) {
+      const level = Number(row.level);
+      if (!(level in result)) continue;
+      result[level] = {
+        available: true,
+        version: row.sha256.slice(0, 16),
+        updatedAt: row.updatedAt,
+        mime: row.mime,
+        byteSize: Number(row.byteSize),
+      };
+    }
+    return result;
+  }
+
+  getLevelEffect(level) {
+    const numericLevel = Number(level);
+    if (!EFFECT_LEVELS.includes(numericLevel)) return null;
+    const row = this.db
+      .prepare(
+        `SELECT level, mime, image, byte_size AS byteSize, sha256, updated_at AS updatedAt
+         FROM level_effects WHERE level = ?`,
+      )
+      .get(numericLevel);
+    if (!row) return null;
+    return {
+      level: Number(row.level),
+      mime: row.mime,
+      image: Buffer.from(row.image),
+      byteSize: Number(row.byteSize),
+      sha256: row.sha256,
+      updatedAt: row.updatedAt,
+    };
+  }
+
+  upsertLevelEffect(level, { mime, image, sha256 }) {
+    const numericLevel = Number(level);
+    if (!EFFECT_LEVELS.includes(numericLevel)) throw new RangeError("INVALID_LEVEL_EFFECT");
+    this.db
+      .prepare(
+        `INSERT INTO level_effects (level, mime, image, byte_size, sha256, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?)
+         ON CONFLICT(level) DO UPDATE SET
+           mime = excluded.mime,
+           image = excluded.image,
+           byte_size = excluded.byte_size,
+           sha256 = excluded.sha256,
+           updated_at = excluded.updated_at`,
+      )
+      .run(numericLevel, mime, image, image.length, sha256, nowIso());
+    return this.listLevelEffects()[numericLevel];
+  }
+
+  deleteLevelEffect(level) {
+    const numericLevel = Number(level);
+    if (!EFFECT_LEVELS.includes(numericLevel)) return false;
+    return this.db.prepare("DELETE FROM level_effects WHERE level = ?").run(numericLevel).changes > 0;
   }
 }

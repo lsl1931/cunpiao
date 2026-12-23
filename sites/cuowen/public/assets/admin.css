@@ -2166,3 +2166,92 @@
     padding: 0 10px;
   }
 }
+
+/* ---- Record display level & effect management ------------------------ */
+
+.form-field select {
+  display: block;
+  width: 100%;
+  height: 50px;
+  padding: 0 13px;
+  color: #fbf4ff;
+  background: rgba(7, 4, 13, 0.82);
+  border: 1px solid rgba(192, 144, 255, 0.32);
+  border-radius: 4px;
+  outline: 0;
+  font-family: var(--font-body);
+  font-size: 0.92rem;
+  line-height: 1.5;
+  color-scheme: dark;
+  cursor: pointer;
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.form-field select:focus {
+  border-color: #ff7094;
+  box-shadow:
+    0 0 0 3px rgba(229, 41, 88, 0.17),
+    0 0 22px rgba(229, 41, 88, 0.13);
+}
+
+.form-field.has-error select {
+  border-color: var(--danger);
+  box-shadow: 0 0 0 3px rgba(255, 97, 126, 0.15);
+}
+
+.form-field select:disabled {
+  opacity: 0.62;
+}
+
+.record-name-text {
+  display: inline;
+}
+
+.level-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 22px;
+  margin-left: 8px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-family: var(--font-body);
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.level-badge--2 {
+  color: #2b1725;
+  background: linear-gradient(180deg, #ffe5a8 0%, #f4c767 100%);
+  border: 1px solid rgba(255, 224, 165, 0.82);
+  box-shadow: 0 0 12px rgba(244, 199, 103, 0.24);
+}
+
+@media (max-width: 800px) {
+  #record-dialog .dialog-head {
+    padding: 18px 19px 8px;
+  }
+
+  #record-dialog .form-field {
+    margin-top: 9px;
+  }
+
+  #record-dialog .form-field > label {
+    margin-bottom: 4px;
+  }
+
+  #record-dialog .field-help {
+    margin-top: 3px;
+    line-height: 1.55;
+  }
+
+  #record-dialog .dialog-actions {
+    padding: 11px 19px 16px;
+  }
+}

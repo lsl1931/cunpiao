@@ -49,6 +49,9 @@
         <a class="admin-tab" href="/admin/content">
           价目与收款
         </a>
+        <a class="admin-tab" href="/admin/effects">
+          等级特效
+        </a>
       </nav>
 
       <header class="page-head">
@@ -155,6 +158,16 @@
               <input id="record-number" name="number" type="text" inputmode="numeric" maxlength="20" autocomplete="off" placeholder="例如 1500" required aria-describedby="record-number-help record-number-error">
               <p class="field-help" id="record-number-help">请输入 0 或更大的整数，可以带千位逗号。</p>
               <p class="field-error" id="record-number-error" role="alert" hidden></p>
+            </div>
+
+            <div class="form-field" id="record-level-field">
+              <label for="record-level">展示等级</label>
+              <select id="record-level" name="level" aria-describedby="record-level-help record-level-error">
+                <option value="1">1 级 · 普通（无特效）</option>
+                <option value="2">2 级 · 带特效</option>
+              </select>
+              <p class="field-help" id="record-level-help">1 级普通无特效；2 级命中时播放「等级特效」的 GIF，与姓名里的等级后缀无关。</p>
+              <p class="field-error" id="record-level-error" role="alert" hidden></p>
             </div>
 
             <p class="form-general-error" id="record-form-error" role="alert" hidden></p>

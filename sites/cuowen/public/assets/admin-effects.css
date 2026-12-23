@@ -1,0 +1,236 @@
+/* ============================================================
+   错吻的存票小屋 · 等级特效管理
+   夜蝶票阁主题的等级特效管理：二分级卡片、GIF 预览、上传与删除弹窗。
+   ============================================================ */
+
+.effects-layout {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr);
+  align-items: start;
+  gap: 24px;
+}
+
+.effects-panel {
+  min-width: 0;
+}
+
+.effect-static-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 15px;
+  margin-top: 16px;
+  padding: 18px 18px 19px;
+  color: #c5b2dd;
+  background:
+    radial-gradient(circle at 92% 8%, rgba(226, 184, 111, 0.14), transparent 32%),
+    linear-gradient(150deg, rgba(20, 9, 35, 0.88) 0%, rgba(36, 13, 48, 0.78) 100%);
+  border: 1px dashed rgba(192, 144, 255, 0.32);
+  border-radius: 4px;
+  font-size: 0.84rem;
+  line-height: 1.8;
+}
+
+.effect-static-mark {
+  flex: 0 0 auto;
+  width: 62px;
+  height: 62px;
+  object-fit: contain;
+  padding: 8px;
+  background: rgba(20, 9, 35, 0.85);
+  border: 1px solid rgba(226, 184, 111, 0.44);
+  border-radius: 50%;
+  box-shadow: 0 0 20px rgba(226, 184, 111, 0.12);
+}
+
+.effect-static-note strong {
+  display: block;
+  margin-bottom: 3px;
+  color: #ffe5b3;
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.effect-static-note p {
+  max-width: 30em;
+}
+
+.effect-admin-card {
+  min-height: 236px;
+  margin-top: 16px;
+}
+
+.effect-current {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  align-items: center;
+  gap: 16px;
+  padding: 14px;
+  background:
+    radial-gradient(circle at 92% 8%, rgba(229, 41, 88, 0.12), transparent 36%),
+    linear-gradient(150deg, rgba(20, 9, 35, 0.88) 0%, rgba(36, 13, 48, 0.78) 100%);
+  border: 1px dashed rgba(192, 144, 255, 0.32);
+  border-radius: 4px;
+}
+
+.effect-preview {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 82% 18%, rgba(226, 184, 111, 0.16), transparent 32%),
+    linear-gradient(155deg, #07040d 0%, #1b0b2a 100%);
+  border: 1px solid rgba(226, 184, 111, 0.46);
+  border-radius: 4px;
+  box-shadow: 0 0 22px rgba(141, 92, 255, 0.18);
+}
+
+.effect-preview-image {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.effect-preview-fallback {
+  padding: 12px;
+  color: #f5d9ff;
+  font-size: 0.8rem;
+  line-height: 1.7;
+  text-align: center;
+}
+
+.effect-current-copy {
+  min-width: 0;
+}
+
+.effect-current-title {
+  display: block;
+  margin-bottom: 5px;
+  color: #ffe5b3;
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.effect-meta {
+  color: #d9c3eb;
+  font-size: 0.82rem;
+  line-height: 1.75;
+}
+
+.effect-meta--time {
+  color: var(--muted);
+  font-size: 0.76rem;
+}
+
+.effect-help-copy {
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 0.78rem;
+  line-height: 1.75;
+}
+
+.effect-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.effect-actions .btn {
+  min-height: 42px;
+}
+
+.effect-tip {
+  margin-top: 14px;
+  color: var(--muted);
+  font-size: 0.77rem;
+  letter-spacing: 0.012em;
+  line-height: 1.8;
+}
+
+.effect-dialog-paper {
+  width: min(100%, 560px);
+}
+
+.effect-upload-preview {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 170px;
+  max-height: 320px;
+  margin-bottom: 12px;
+  padding: 10px;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 82% 16%, rgba(226, 184, 111, 0.16), transparent 32%),
+    linear-gradient(155deg, #07040d 0%, #1b0b2a 100%);
+  border: 1px solid rgba(226, 184, 111, 0.46);
+  border-radius: 4px;
+}
+
+.effect-upload-preview img {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: 300px;
+  object-fit: contain;
+  border-radius: 2px;
+}
+
+.effect-upload-file {
+  margin-bottom: 8px;
+  color: #ffe5b3;
+  font-size: 0.84rem;
+  font-weight: 600;
+  line-height: 1.7;
+}
+
+.effect-upload-help {
+  margin-bottom: 4px;
+}
+
+@media (max-width: 900px) {
+  .effects-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+}
+
+@media (max-width: 800px) {
+  .effect-current {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .effect-preview {
+    max-height: 250px;
+  }
+
+  .effect-actions .btn {
+    flex: 1 1 140px;
+    min-height: 44px;
+  }
+
+  .effect-static-note {
+    padding: 16px;
+  }
+}
+
+@media (max-width: 520px) {
+  .effect-dialog-paper {
+    width: 100%;
+  }
+
+  .effect-upload-confirm,
+  .effect-upload-cancel {
+    min-height: 44px;
+  }
+}

@@ -280,22 +280,30 @@ try {
   assert.equal(await admin.locator("#record-dialog-title").textContent(), "编辑记录");
   assert.equal(await admin.locator("#record-name").inputValue(), "星野");
   assert.equal(await admin.locator("#record-number").inputValue(), "600");
+  assert.equal(await admin.locator("#record-level").inputValue(), "1");
   await admin.locator("#record-number").fill("601");
+  await admin.locator("#record-level").selectOption("2");
   await admin.locator("#record-save").click();
   await admin.locator("#record-dialog").waitFor({ state: "hidden" });
   await admin.waitForFunction(() => document.querySelector(".cell-number")?.textContent === "601");
   await admin.locator(".toast", { hasText: "已保存「星野」的修改" }).waitFor();
+  assert.equal(await admin.locator(".level-badge").textContent(), "2 级");
   const changedPublic = await (await fetch(`${origin}/api/search?q=${encodeURIComponent("星野")}`)).json();
-  assert.deepEqual(changedPublic.results, [{ name: "星野", number: 601 }]);
+  assert.deepEqual(changedPublic.results, [{ name: "星野", number: 601, level: 2 }]);
 
-  // Restore the number for later screenshots.
+  // Restore the number and normal level for later screenshots.
   await admin.locator('[data-action="edit"]').click();
   await admin.locator("#record-dialog[open]").waitFor();
+  assert.equal(await admin.locator("#record-level").inputValue(), "2");
   await admin.locator("#record-number").fill("600");
+  await admin.locator("#record-level").selectOption("1");
   await admin.locator("#record-save").click();
   await admin.locator("#record-dialog").waitFor({ state: "hidden" });
   await admin.waitForFunction(() => document.querySelector(".cell-number")?.textContent === "600");
-  results.push("后台登录、分页、按姓名筛选、编辑数字并立即同步公众查询通过");
+  assert.equal(await admin.locator(".level-badge").count(), 0);
+  const restoredPublic = await (await fetch(`${origin}/api/search?q=${encodeURIComponent("星野")}`)).json();
+  assert.deepEqual(restoredPublic.results, [{ name: "星野", number: 600, level: 1 }]);
+  results.push("后台登录、分页、筛选、编辑等级与数字并立即同步公众查询通过");
 
   // Add, reject duplicate, and delete.
   await admin.locator("#search-clear").click();
@@ -305,6 +313,7 @@ try {
   await admin.locator("#record-dialog[open]").waitFor();
   await admin.waitForTimeout(350);
   assert.equal(await admin.locator("#record-dialog-title").textContent(), "新增记录");
+  assert.equal(await admin.locator("#record-level").inputValue(), "1");
   await admin.locator("#record-name").fill("界面验收测试");
   await admin.locator("#record-number").fill("123,456");
   await admin.screenshot({ path: SCREENSHOT("admin-desktop-add-dialog"), fullPage: false });
@@ -315,7 +324,7 @@ try {
   assert.equal(await admin.locator("#records-body tr[data-record-id]").first().locator(".cell-name").textContent(), "界面验收测试");
   assert.equal(await admin.locator("#records-body tr[data-record-id]").first().locator(".cell-number").textContent(), "123,456");
   const createdPublic = await (await fetch(`${origin}/api/search?q=${encodeURIComponent("界面验收测试")}`)).json();
-  assert.deepEqual(createdPublic.results, [{ name: "界面验收测试", number: 123456 }]);
+  assert.deepEqual(createdPublic.results, [{ name: "界面验收测试", number: 123456, level: 1 }]);
 
   await admin.locator("#add-record-button").click();
   await admin.locator("#record-dialog[open]").waitFor();

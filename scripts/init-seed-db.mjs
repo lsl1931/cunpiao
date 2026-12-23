@@ -57,7 +57,7 @@ try {
     if (!Array.isArray(list)) throw new Error(`初始记录文件缺少 records 数组：${recordsFile}`);
     const validated = list.map((item, index) => {
       const checked = validateRecordInput(
-        { name: item.name, number: item.number, tag: item.tag, detail: item.detail },
+        { name: item.name, number: item.number, tag: item.tag, detail: item.detail, level: item.level },
         config.recordMode,
       );
       if (!checked.ok) {

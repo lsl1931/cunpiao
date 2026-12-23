@@ -155,21 +155,21 @@ test("存票平台集成：公开查询、权限、增删改查与输入校验",
     assert.equal(related.json.total, 2);
     assert.equal(related.json.limited, false);
     assert.deepEqual(related.json.results, [
-      { name: "林晓", number: 1200, tag: "吉", detail: "插/反（1）" },
-      { name: "林晓风", number: null, tag: "", detail: "插队（1）" },
+      { name: "林晓", number: 1200, tag: "吉", detail: "插/反（1）", level: 1 },
+      { name: "林晓风", number: null, tag: "", detail: "插队（1）", level: 1 },
     ]);
-    assert.deepEqual(Object.keys(related.json.results[0]).sort(), ["detail", "name", "number", "tag"]);
+    assert.deepEqual(Object.keys(related.json.results[0]).sort(), ["detail", "level", "name", "number", "tag"]);
 
     const caseInsensitive = await request("/api/search?q=%20ALICE%20");
     assert.deepEqual(caseInsensitive.json.results, [
-      { name: "Alice", number: 1500, tag: "折", detail: "星限 0 · 会员限 0" },
+      { name: "Alice", number: 1500, tag: "折", detail: "星限 0 · 会员限 0", level: 1 },
     ]);
 
     const oneCharacter = await request(`/api/search?q=${encodeURIComponent("木")}`);
-    assert.deepEqual(oneCharacter.json.results, [{ name: "阿木", number: 7, tag: "", detail: "" }]);
+    assert.deepEqual(oneCharacter.json.results, [{ name: "阿木", number: 7, tag: "", detail: "", level: 1 }]);
 
     const negative = await request(`/api/search?q=${encodeURIComponent("听雨")}`);
-    assert.deepEqual(negative.json.results, [{ name: "听雨", number: -250, tag: "", detail: "" }]);
+    assert.deepEqual(negative.json.results, [{ name: "听雨", number: -250, tag: "", detail: "", level: 1 }]);
 
     for (const literal of ["%", "_", "' OR 1=1 --"]) {
       const result = await request(`/api/search?q=${encodeURIComponent(literal)}`);
@@ -257,7 +257,7 @@ test("存票平台集成：公开查询、权限、增删改查与输入校验",
     assert.equal(first.json.items.length, 20);
     assert.equal("passwordHash" in first.json.items[0], false);
     assert.equal("nameKey" in first.json.items[0], false);
-    assert.deepEqual(Object.keys(first.json.items[0]).sort(), ["createdAt", "detail", "id", "name", "number", "tag", "updatedAt"]);
+    assert.deepEqual(Object.keys(first.json.items[0]).sort(), ["createdAt", "detail", "id", "level", "name", "number", "tag", "updatedAt"]);
 
     const second = await request("/api/admin/records?page=2", { cookie });
     assert.equal(second.status, 200);
@@ -348,7 +348,7 @@ test("存票平台集成：公开查询、权限、增删改查与输入校验",
 
     const found = await request(`/api/search?q=${encodeURIComponent("新 朋友")}`);
     assert.deepEqual(found.json.results, [
-      { name: "新 朋友", number: 1234, tag: "吉", detail: "插/反（1）" },
+      { name: "新 朋友", number: 1234, tag: "吉", detail: "插/反（1）", level: 1 },
     ]);
 
     const duplicate = await request("/api/admin/records", {
@@ -386,7 +386,7 @@ test("存票平台集成：公开查询、权限、增删改查与输入校验",
     assert.equal(oldName.json.total, 0);
     const newName = await request(`/api/search?q=${encodeURIComponent("新朋友甲")}`);
     assert.deepEqual(newName.json.results, [
-      { name: "新朋友甲", number: 2000, tag: "折", detail: "星限 0 · 会员限 0" },
+      { name: "新朋友甲", number: 2000, tag: "折", detail: "星限 0 · 会员限 0", level: 1 },
     ]);
 
     const negativeCreated = await request("/api/admin/records", {
@@ -413,7 +413,7 @@ test("存票平台集成：公开查询、权限、增删改查与输入校验",
     const statusId = statusCreated.json.item.id;
     const statusSearch = await request(`/api/search?q=${encodeURIComponent("插队的小蝶")}`);
     assert.deepEqual(statusSearch.json.results, [
-      { name: "插队的小蝶", number: null, tag: "", detail: "插队 11 次（限）" },
+      { name: "插队的小蝶", number: null, tag: "", detail: "插队 11 次（限）", level: 1 },
     ]);
 
     for (const extraId of [negativeId, statusId]) {

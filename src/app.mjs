@@ -19,9 +19,13 @@ import {
   RecordNotFoundError,
 } from "./db.mjs";
 import {
+  EFFECT_LEVELS,
   MAX_NAME_LENGTH,
+  MAX_EFFECT_GIF_BYTES,
   decodePaymentImage,
+  decodeLevelEffect,
   normalizeQuery,
+  RECORD_LEVELS,
   validatePriceItemInput,
   validateRecordInput,
 } from "./validation.mjs";
@@ -29,6 +33,8 @@ import {
 const DEFAULT_PUBLIC_DIR = resolve(ROOT_DIR, "public");
 const JSON_BODY_LIMIT = 32 * 1024;
 const PAYMENT_IMAGE_BODY_LIMIT = 6 * 1024 * 1024;
+const LEVEL_EFFECT_BODY_LIMIT = Math.ceil((MAX_EFFECT_GIF_BYTES * 4) / 3) + 1024 * 1024;
+const LEVEL_LABELS = { 1: "1 级 · 普通", 2: "2 级 · 带特效" };
 
 class HttpError extends Error {
   constructor(status, code, message, extra = {}) {
@@ -197,6 +203,24 @@ export function createApp({ store, config, logger = console }) {
   const publicDir = config.publicDir || DEFAULT_PUBLIC_DIR;
   const assetsDir = resolve(publicDir, "assets");
   const loginLimiter = new LoginRateLimiter();
+
+  function levelEffectsPayload() {
+    const effects = store.listLevelEffects();
+    return {
+      levels: RECORD_LEVELS.map((level) => ({
+        level,
+        label: LEVEL_LABELS[level] || `${level} 级`,
+        uploadable: EFFECT_LEVELS.includes(level),
+        effect: effects[level] || {
+          available: false,
+          version: null,
+          updatedAt: null,
+          mime: null,
+          byteSize: 0,
+        },
+      })),
+    };
+  }
 
   function buildSessionCookie(rawValue, maxAgeSeconds) {
     const parts = [
@@ -389,6 +413,32 @@ export function createApp({ store, config, logger = console }) {
       return send(res, config, 200, code.image, { contentType: code.mime, headers });
     }
 
+    const publicLevelEffectMatch = pathname.match(/^\/api\/public\/level-effects\/([1-9]\d{0,3})$/u);
+    if (publicLevelEffectMatch) {
+      if (method !== "GET") return methodNotAllowed(res, config, ["GET"]);
+      const level = Number(publicLevelEffectMatch[1]);
+      if (!EFFECT_LEVELS.includes(level)) {
+        throw new HttpError(404, "LEVEL_EFFECT_NOT_FOUND", "这个等级没有可展示的特效。");
+      }
+      const effect = store.getLevelEffect(level);
+      if (!effect) throw new HttpError(404, "LEVEL_EFFECT_NOT_FOUND", "这个等级还没有设置特效。");
+      const etag = `"${effect.sha256}"`;
+      const headers = {
+        ETag: etag,
+        "Cache-Control": "public, max-age=0, must-revalidate",
+        "Content-Disposition": "inline",
+      };
+      const supplied = req.headers["if-none-match"];
+      if (
+        typeof supplied === "string" &&
+        supplied.split(",").some((value) => value.trim() === etag || value.trim() === `W/${etag}`)
+      ) {
+        res.writeHead(304, { ...securityHeaders(config), ...headers });
+        return res.end();
+      }
+      return send(res, config, 200, effect.image, { contentType: effect.mime, headers });
+    }
+
     // ---- Public search API ------------------------------------------------
     if (pathname === "/api/search") {
       if (method !== "GET") return methodNotAllowed(res, config, ["GET"]);
@@ -405,6 +455,10 @@ export function createApp({ store, config, logger = console }) {
     if (pathname === "/admin/content" || pathname === "/admin/content/") {
       if (method !== "GET") return methodNotAllowed(res, config, ["GET"]);
       return serveAdminPage(req, res, "admin-content.html");
+    }
+    if (pathname === "/admin/effects" || pathname === "/admin/effects/") {
+      if (method !== "GET") return methodNotAllowed(res, config, ["GET"]);
+      return serveAdminPage(req, res, "admin-effects.html");
     }
     if (pathname === "/admin" || pathname === "/admin/") {
       if (method !== "GET") return methodNotAllowed(res, config, ["GET"]);
@@ -483,6 +537,46 @@ export function createApp({ store, config, logger = console }) {
         priceItems: store.listPriceItems(),
         paymentCodes: store.listPaymentCodes(),
       });
+    }
+
+    if (pathname === "/api/admin/level-effects") {
+      const session = requireAdmin(req);
+      if (method !== "GET") return methodNotAllowed(res, config, ["GET"]);
+      void session;
+      return sendJson(res, config, 200, levelEffectsPayload());
+    }
+
+    const adminLevelEffectMatch = pathname.match(/^\/api\/admin\/level-effects\/([1-9]\d{0,3})$/u);
+    if (adminLevelEffectMatch) {
+      const session = requireAdmin(req);
+      if (method !== "PUT" && method !== "DELETE") {
+        return methodNotAllowed(res, config, ["PUT", "DELETE"]);
+      }
+      requireCsrf(req, session);
+      const level = Number(adminLevelEffectMatch[1]);
+      if (!RECORD_LEVELS.includes(level)) {
+        throw new HttpError(404, "LEVEL_EFFECT_NOT_FOUND", "不支持的等级。");
+      }
+      if (!EFFECT_LEVELS.includes(level)) {
+        throw new HttpError(400, "LEVEL_EFFECT_NOT_ALLOWED", "1 级为普通等级，没有特效可上传；只有 2 级支持 GIF 特效。");
+      }
+      if (method === "PUT") {
+        const body = await readJsonBody(req, { limit: LEVEL_EFFECT_BODY_LIMIT });
+        const decoded = decodeLevelEffect(body?.image);
+        if (!decoded.ok) {
+          throw new HttpError(422, "VALIDATION_ERROR", "请检查上传的 GIF 特效文件。", {
+            fields: { image: decoded.error },
+          });
+        }
+        const effect = store.upsertLevelEffect(level, decoded.value);
+        logger.info?.(`管理员更新等级特效：level=${level}，bytes=${decoded.value.byteSize}，账号=${session.username}`);
+        return sendJson(res, config, 200, { level, effect });
+      }
+      if (!store.deleteLevelEffect(level)) {
+        throw new HttpError(404, "LEVEL_EFFECT_NOT_FOUND", "这个等级还没有设置特效。");
+      }
+      logger.info?.(`管理员删除等级特效：level=${level}，账号=${session.username}`);
+      return sendNoContent(res, config);
     }
 
     if (pathname === "/api/admin/price-items") {
@@ -629,7 +723,12 @@ export function createApp({ store, config, logger = console }) {
       if (!Number.isSafeInteger(id)) throw new HttpError(404, "RECORD_NOT_FOUND", "这条记录不存在，可能已被删除。");
       if (method === "PUT") {
         const body = await readJsonBody(req);
-        const checked = validateRecordInput(body, config.recordMode);
+        const current = store.getRecord(id);
+        if (!current) {
+          throw new HttpError(404, "RECORD_NOT_FOUND", "这条记录不存在，可能已被删除。");
+        }
+        // 旧版缓存页面的 PUT 可能不带 level：以当前等级为默认值，避免把 2 级意外降回 1 级。
+        const checked = validateRecordInput(body, config.recordMode, { defaultLevel: current.level });
         if (!checked.ok) {
           throw new HttpError(422, "VALIDATION_ERROR", "请检查填写内容。", { fields: checked.errors });
         }

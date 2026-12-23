@@ -15,13 +15,14 @@
 - 站点配置来源：`sites/<siteId>/site.config.mjs`（站名、字段模式、端口、发布版本、镜像名等；`server` 字段仅为示例占位，请勿提交自己真实的服务器敏感信息）。
 - 站点前端各自放在 `sites/<siteId>/public/`；不要用一份 CSS 盲目覆盖另一站。
 - `simple` 模式：姓名 + 必填非负整数，无标签/附注；`extended` 模式：姓名 + 可空可负整数 + 标签(≤12字) + 附注(≤160字，无数字时附注必填)。
+- 展示等级与等级特效：`records.level` 为 1（默认普通无特效）或 2（带特效）；`level_effects` 仅 2 级可保存 GIF（`GIF87a`/`GIF89a`，≤10MB）。后台 `/admin/effects` 管理、接口 `/api/admin/level-effects`、公开字节接口 `/api/public/level-effects/2`。修改时须保持两站主题各自适配，等级数字不向粉丝展示，特效层仅用于主票签命中且不拦截点击、遵守 `prefers-reduced-motion`。
 - 前端静态路径优先取 `sites/<siteId>/public`，发布包内回退到根 `public/`；不要在两处重复维护前端。
 
 ## 数据库红线
 
-- 当前统一 schema 版本 `CURRENT_SCHEMA_VERSION = 4`；表 `site_meta` 的 `site_id` 标记数据库归属。
+- 当前统一 schema 版本 `CURRENT_SCHEMA_VERSION = 5`：`records.level`（1/2，默认 1）+ `level_effects`（GIF BLOB）+ 表 `site_meta` 的 `site_id` 标记数据库归属。
 - `TicketStore` 收到 `siteId` 时启动会核对数据库归属与旧结构来源；不一致直接拒绝启动，不能绕过。
-- 修改表结构必须：递增版本、在事务中做幂等且向后兼容的迁移（`CREATE TABLE IF NOT EXISTS`、先查 `table_info` 再决定是否重建）、保留全部记录与管理员数据，并在 `test/migration.test.mjs` 补正向迁移与跨站拒绝测试。
+- 修改表结构必须：递增版本、在事务中做幂等且向后兼容的迁移（`CREATE TABLE IF NOT EXISTS`、先查 `table_info` 再决定是否重建）、保留全部记录（包括 level）、价目、收款码、等级特效、管理员数据，并在 `test/migration.test.mjs` 补正向迁移与跨站拒绝测试。
 - 禁止手工改 `PRAGMA user_version` 骗过程序的版本检查。
 
 ## 开发与验证流程

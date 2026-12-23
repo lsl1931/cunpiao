@@ -4,8 +4,8 @@
  *
  * 用法：
  *   node scripts/run-ui-checks.mjs                 # 默认只跑主站 lin-haoming（优先改主站、优先验主站）
- *   node scripts/run-ui-checks.mjs lin-haoming     # 主站林浩铭：查询/后台 + 价目/收款
- *   node scripts/run-ui-checks.mjs cuowen          # 副站错吻：查询/后台 + 价目/收款
+ *   node scripts/run-ui-checks.mjs lin-haoming     # 主站林浩铭：查询/后台 + 价目/收款 + 等级特效
+ *   node scripts/run-ui-checks.mjs cuowen          # 副站错吻：查询/后台 + 价目/收款 + 等级特效
  *   node scripts/run-ui-checks.mjs all             # 两站全部 UI 验收
  */
 import { spawnSync } from "node:child_process";
@@ -24,10 +24,12 @@ const jobs = [];
 if (target === "lin-haoming" || target === "all") {
   jobs.push({ label: "林浩铭 查询与后台 UI", script: "scripts/ui/lin-haoming.mjs", args: [] });
   jobs.push({ label: "林浩铭 价目与收款 UI", script: "scripts/ui/content-check.mjs", args: ["lin-haoming"] });
+  jobs.push({ label: "林浩铭 等级特效 UI", script: "scripts/ui/effects-check.mjs", args: ["lin-haoming"] });
 }
 if (target === "cuowen" || target === "all") {
   jobs.push({ label: "错吻 查询与后台 UI", script: "scripts/ui/cuowen.mjs", args: [] });
   jobs.push({ label: "错吻 价目与收款 UI", script: "scripts/ui/content-check.mjs", args: ["cuowen"] });
+  jobs.push({ label: "错吻 等级特效 UI", script: "scripts/ui/effects-check.mjs", args: ["cuowen"] });
 }
 
 for (const job of jobs) {

@@ -1,0 +1,238 @@
+/* ============================================================
+   林浩铭的存票小屋 · 等级特效管理
+   Extends admin.css / admin-content.css with level-effect cards,
+   animated GIF previews, and upload/delete dialogs.
+   ============================================================ */
+
+.effects-layout {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr);
+  align-items: start;
+  gap: 24px;
+}
+
+.effects-panel {
+  min-width: 0;
+}
+
+.effect-static-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 15px;
+  margin-top: 16px;
+  padding: 18px 18px 19px;
+  color: var(--muted);
+  background:
+    radial-gradient(circle at 92% 8%, rgba(255, 219, 115, 0.3), transparent 32%),
+    linear-gradient(150deg, #f7f6ff 0%, #fffaf2 100%);
+  border: 2px dashed #cbcef8;
+  border-radius: 22px;
+  font-size: 0.84rem;
+  line-height: 1.8;
+}
+
+.effect-static-mark {
+  flex: 0 0 auto;
+  width: 62px;
+  height: 62px;
+  object-fit: cover;
+  background: #ffffff;
+  border: 2.5px solid #ffffff;
+  border-radius: 50%;
+  box-shadow:
+    0 4px 0 rgba(73, 83, 180, 0.16),
+    0 8px 18px rgba(58, 65, 151, 0.13);
+}
+
+.effect-static-note strong {
+  display: block;
+  margin-bottom: 3px;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 1.04rem;
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+.effect-static-note p {
+  max-width: 30em;
+}
+
+.effect-admin-card {
+  min-height: 236px;
+  margin-top: 16px;
+}
+
+.effect-current {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  align-items: center;
+  gap: 16px;
+  padding: 14px;
+  background: linear-gradient(150deg, #f7f6ff 0%, #fffaf2 100%);
+  border: 2px dashed #cbcef8;
+  border-radius: 22px;
+}
+
+.effect-preview {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 80% 18%, rgba(255, 219, 115, 0.26), transparent 34%),
+    linear-gradient(155deg, #1a2560 0%, #4052c1 100%);
+  border: 2px solid #ffffff;
+  border-radius: 16px;
+  box-shadow:
+    0 4px 0 rgba(59, 67, 160, 0.18),
+    0 10px 22px rgba(38, 45, 120, 0.18);
+}
+
+.effect-preview-image {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.effect-preview-fallback {
+  padding: 12px;
+  color: #fffaf0;
+  font-size: 0.8rem;
+  line-height: 1.7;
+  text-align: center;
+}
+
+.effect-current-copy {
+  min-width: 0;
+}
+
+.effect-current-title {
+  display: block;
+  margin-bottom: 5px;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+.effect-meta {
+  color: var(--ink-soft);
+  font-size: 0.82rem;
+  line-height: 1.75;
+}
+
+.effect-meta--time {
+  color: var(--muted);
+  font-size: 0.76rem;
+}
+
+.effect-help-copy {
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 0.78rem;
+  line-height: 1.75;
+}
+
+.effect-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.effect-actions .btn {
+  min-height: 42px;
+}
+
+.effect-tip {
+  margin-top: 14px;
+  color: var(--muted);
+  font-size: 0.77rem;
+  letter-spacing: 0.012em;
+  line-height: 1.8;
+}
+
+.effect-dialog-paper {
+  width: min(100%, 560px);
+}
+
+.effect-upload-preview {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 170px;
+  max-height: 320px;
+  margin-bottom: 12px;
+  padding: 10px;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 82% 16%, rgba(255, 219, 115, 0.25), transparent 34%),
+    linear-gradient(155deg, #1a2560 0%, #4052c1 100%);
+  border: 2px solid #ffffff;
+  border-radius: 18px;
+}
+
+.effect-upload-preview img {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: 300px;
+  object-fit: contain;
+  border-radius: 10px;
+}
+
+.effect-upload-file {
+  margin-bottom: 8px;
+  color: var(--ink-soft);
+  font-size: 0.84rem;
+  font-weight: 600;
+  line-height: 1.7;
+}
+
+.effect-upload-help {
+  margin-bottom: 4px;
+}
+
+@media (max-width: 900px) {
+  .effects-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+}
+
+@media (max-width: 800px) {
+  .effect-current {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .effect-preview {
+    max-height: 250px;
+  }
+
+  .effect-actions .btn {
+    flex: 1 1 140px;
+    min-height: 44px;
+  }
+
+  .effect-static-note {
+    padding: 16px;
+  }
+}
+
+@media (max-width: 520px) {
+  .effect-dialog-paper {
+    width: 100%;
+  }
+
+  .effect-upload-confirm,
+  .effect-upload-cancel {
+    min-height: 44px;
+  }
+}

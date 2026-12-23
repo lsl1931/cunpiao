@@ -78,7 +78,7 @@ test("数据库从 v2 升级到 v3：保留旧数据、新内容表和二进制�
     const store = new TicketStore(file, { siteId: "cuowen", recordMode: "extended" });
     let png;
     try {
-      assert.equal(store.db.prepare("PRAGMA user_version").get().user_version, 4);
+      assert.equal(store.db.prepare("PRAGMA user_version").get().user_version, 5);
       assert.equal(store.readSiteId(), "cuowen");
       assert.equal(store.getAdminByUsername("admin").passwordHash, "scrypt$test$hash");
       assert.deepEqual(
@@ -87,8 +87,9 @@ test("数据库从 v2 升级到 v3：保留旧数据、新内容表和二进制�
           number: item.number,
           tag: item.tag,
           detail: item.detail,
+          level: item.level,
         })),
-        [{ name: "旧票记录", number: -250, tag: "折", detail: "升级前已有" }],
+        [{ name: "旧票记录", number: -250, tag: "折", detail: "升级前已有", level: 1 }],
       );
       assert.deepEqual(store.listPriceItems(), []);
       assert.deepEqual(store.listPaymentCodes(), {
@@ -108,7 +109,7 @@ test("数据库从 v2 升级到 v3：保留旧数据、新内容表和二进制�
 
     const reopened = new TicketStore(file, { siteId: "cuowen", recordMode: "extended" });
     try {
-      assert.equal(reopened.db.prepare("PRAGMA user_version").get().user_version, 4);
+      assert.equal(reopened.db.prepare("PRAGMA user_version").get().user_version, 5);
       assert.equal(reopened.getAdminByUsername("admin").username, "admin");
       assert.deepEqual(reopened.listRecords().items.map((item) => item.name), ["旧票记录"]);
       assert.deepEqual(reopened.listPriceItems().map((item) => item.name), ["升级后新项目"]);
@@ -268,7 +269,7 @@ test("价目表与收款码：公开内容、权限、校验、上传、替换�
     });
     const search = await request("/api/search?q=%E5%8E%9F%E6%9C%AC%E7%9A%84%E7%A5%A8");
     assert.deepEqual(search.json.results, [
-      { name: "原本的票", number: 321, tag: "吉", detail: "内容功能不影响查询" },
+      { name: "原本的票", number: 321, tag: "吉", detail: "内容功能不影响查询", level: 1 },
     ]);
   });
 

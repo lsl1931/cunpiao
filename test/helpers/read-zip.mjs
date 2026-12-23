@@ -41,6 +41,36 @@ export function readZipEntries(zipPath) {
   return entries;
 }
 
+export function readZipEntryTimes(zipPath) {
+  const buffer = readFileSync(zipPath);
+  let eocdOffset = -1;
+  for (let i = buffer.length - 22; i >= Math.max(0, buffer.length - 65557); i -= 1) {
+    if (buffer.readUInt32LE(i) === 0x06054b50) { eocdOffset = i; break; }
+  }
+  if (eocdOffset < 0) throw new Error(`不是有效的 ZIP 文件（缺少 EOCD）：${zipPath}`);
+  const count = buffer.readUInt16LE(eocdOffset + 10);
+  let pointer = buffer.readUInt32LE(eocdOffset + 16);
+  const times = new Map();
+  for (let index = 0; index < count; index += 1) {
+    if (buffer.readUInt32LE(pointer) !== 0x02014b50) throw new Error(`ZIP 中央目录损坏于第 ${index} 项`);
+    const time = buffer.readUInt16LE(pointer + 12);
+    const date = buffer.readUInt16LE(pointer + 14);
+    const nameLength = buffer.readUInt16LE(pointer + 28);
+    const extraLength = buffer.readUInt16LE(pointer + 30);
+    const commentLength = buffer.readUInt16LE(pointer + 32);
+    const name = buffer.subarray(pointer + 46, pointer + 46 + nameLength).toString("utf8");
+    times.set(name, {
+      time,
+      date,
+      year: 1980 + ((date >> 9) & 0x7f),
+      month: (date >> 5) & 0x0f,
+      day: date & 0x1f,
+    });
+    pointer += 46 + nameLength + extraLength + commentLength;
+  }
+  return times;
+}
+
 export function extractZip(entries, destinationDir) {
   for (const [name, data] of entries) {
     const target = join(destinationDir, name);

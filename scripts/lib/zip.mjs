@@ -35,8 +35,18 @@ export function writeZip(destinationZip, entries) {
   const localParts = [];
   const centralParts = [];
   let offset = 0;
-  const dosTime = 0;
-  const dosDate = 0x21; // 1980-01-01，保证产物字节可复现
+  // 使用真实构建时间作为条目修改时间：解压后的文件 mtime 会随每次发布更新，
+  // 避免 `rsync -a`（默认按大小+mtime）把“大小相同的已改文件”误判成未变化而跳过同步。
+  // 部署同步同时推荐使用 `rsync -a --checksum`，按内容校验双保险。
+  const builtAt = new Date();
+  const dosTime =
+    ((builtAt.getHours() & 0x1f) << 11) |
+    ((builtAt.getMinutes() & 0x3f) << 5) |
+    ((Math.floor(builtAt.getSeconds() / 2)) & 0x1f);
+  const dosDate =
+    (((builtAt.getFullYear() - 1980) & 0x7f) << 9) |
+    (((builtAt.getMonth() + 1) & 0x0f) << 5) |
+    (builtAt.getDate() & 0x1f);
 
   for (const entry of sorted) {
     const cleanName = entry.name.replaceAll("\\", "/");

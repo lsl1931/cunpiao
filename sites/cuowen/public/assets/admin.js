@@ -41,14 +41,17 @@
   const recordNumber = document.getElementById("record-number");
   const recordTag = document.getElementById("record-tag");
   const recordDetail = document.getElementById("record-detail");
+  const recordLevel = document.getElementById("record-level");
   const recordNameField = document.getElementById("record-name-field");
   const recordNumberField = document.getElementById("record-number-field");
   const recordTagField = document.getElementById("record-tag-field");
   const recordDetailField = document.getElementById("record-detail-field");
+  const recordLevelField = document.getElementById("record-level-field");
   const recordNameError = document.getElementById("record-name-error");
   const recordNumberError = document.getElementById("record-number-error");
   const recordTagError = document.getElementById("record-tag-error");
   const recordDetailError = document.getElementById("record-detail-error");
+  const recordLevelError = document.getElementById("record-level-error");
   const recordFormError = document.getElementById("record-form-error");
 
   const deleteDialog = document.getElementById("delete-dialog");
@@ -304,7 +307,13 @@
       const row = make("tr");
       row.dataset.recordId = String(item.id);
 
-      const nameCell = make("td", "cell-name", item.name);
+      const nameCell = make("td", "cell-name");
+      nameCell.append(make("span", "record-name-text", item.name));
+      if (Number(item.level) === 2) {
+        const levelBadge = make("span", "level-badge level-badge--2", "2 级");
+        levelBadge.title = "查询命中时展示等级特效";
+        nameCell.append(levelBadge);
+      }
       const hasNumber = item.number !== null && item.number !== undefined;
       const numberCell = make(
         "td",
@@ -453,6 +462,7 @@
     clearFieldError(recordNumberField, recordNumber, recordNumberError);
     clearFieldError(recordTagField, recordTag, recordTagError);
     clearFieldError(recordDetailField, recordDetail, recordDetailError);
+    clearFieldError(recordLevelField, recordLevel, recordLevelError);
     recordFormError.hidden = true;
     recordFormError.textContent = "";
   }
@@ -506,6 +516,11 @@
       setFieldError(recordDetailField, recordDetail, recordDetailError, "附注最多 160 个字。");
       firstInvalid ??= recordDetail;
     }
+    const levelValue = Number(recordLevel.value);
+    if (![1, 2].includes(levelValue)) {
+      setFieldError(recordLevelField, recordLevel, recordLevelError, "等级只能是 1 级或 2 级。");
+      firstInvalid ??= recordLevel;
+    }
     if (number.ok && number.value === null && detail.length === 0) {
       setFieldError(
         recordDetailField,
@@ -519,7 +534,7 @@
       firstInvalid.focus();
       return null;
     }
-    return { name, number: number.value, tag, detail };
+    return { name, number: number.value, tag, detail, level: levelValue };
   }
 
   function setRecordSaving(value) {
@@ -528,6 +543,7 @@
     recordNumber.disabled = value;
     recordTag.disabled = value;
     recordDetail.disabled = value;
+    recordLevel.disabled = value;
     recordClose.disabled = value;
     recordCancel.disabled = value;
     recordSave.disabled = value;
@@ -558,6 +574,7 @@
       recordTag.value = record.tag || "";
       recordDetail.value = record.detail || "";
     }
+    recordLevel.value = String(record ? (record.level ?? 1) : 1);
     recordDialog.showModal();
     document.documentElement.classList.add("dialog-open");
     requestAnimationFrame(() => {
@@ -584,6 +601,7 @@
     recordNumber.disabled = false;
     recordTag.disabled = false;
     recordDetail.disabled = false;
+    recordLevel.disabled = false;
     recordClose.disabled = false;
     recordCancel.disabled = false;
     recordSave.disabled = false;
@@ -611,6 +629,10 @@
   });
   recordDetail.addEventListener("input", () => {
     clearFieldError(recordDetailField, recordDetail, recordDetailError);
+    recordFormError.hidden = true;
+  });
+  recordLevel.addEventListener("change", () => {
+    clearFieldError(recordLevelField, recordLevel, recordLevelError);
     recordFormError.hidden = true;
   });
 
@@ -660,6 +682,9 @@
         }
         if (error.fields.detail) {
           setFieldError(recordDetailField, recordDetail, recordDetailError, error.fields.detail);
+        }
+        if (error.fields.level) {
+          setFieldError(recordLevelField, recordLevel, recordLevelError, error.fields.level);
         }
         recordName.focus();
       } else if (error?.status === 404) {

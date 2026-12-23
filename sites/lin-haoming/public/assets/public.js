@@ -8,6 +8,8 @@
   const buttonLabel = button.querySelector(".search-button-label");
   const region = document.getElementById("result-region");
   const field = form.querySelector(".search-field");
+  const levelEffectStage = document.getElementById("level-effect-stage");
+  const levelEffectImage = document.getElementById("level-effect-image");
 
   const defaultHint = hint.textContent;
   const idleMarkup = region.innerHTML;
@@ -18,6 +20,7 @@
   let requestSequence = 0;
   let currentController = null;
   let numberFrame = 0;
+  let levelEffectSequence = 0;
 
   function displayForm(value) {
     return String(value)
@@ -40,6 +43,36 @@
     image.alt = alt;
     image.draggable = false;
     return image;
+  }
+
+  function clearLevelEffect() {
+    levelEffectSequence += 1;
+    if (!levelEffectStage || !levelEffectImage) return;
+    levelEffectStage.classList.remove("is-active");
+    levelEffectStage.hidden = true;
+    levelEffectImage.onload = null;
+    levelEffectImage.onerror = null;
+    levelEffectImage.removeAttribute("src");
+  }
+
+  function applyLevelEffect(level) {
+    clearLevelEffect();
+    const numericLevel = Number(level);
+    if (!canAnimate || !Number.isFinite(numericLevel) || numericLevel < 2) return;
+    if (!levelEffectStage || !levelEffectImage) return;
+    const sequence = levelEffectSequence;
+    levelEffectImage.onload = () => {
+      if (sequence !== levelEffectSequence) return;
+      levelEffectStage.hidden = false;
+      requestAnimationFrame(() => {
+        if (sequence === levelEffectSequence) levelEffectStage.classList.add("is-active");
+      });
+    };
+    levelEffectImage.onerror = () => {
+      if (sequence !== levelEffectSequence) return;
+      clearLevelEffect();
+    };
+    levelEffectImage.src = `/api/public/level-effects/${encodeURIComponent(String(numericLevel))}`;
   }
 
   function cancelNumberFrame() {
@@ -80,12 +113,14 @@
 
   function renderIdle() {
     cancelNumberFrame();
+    clearLevelEffect();
     region.innerHTML = idleMarkup;
     region.setAttribute("aria-busy", "false");
   }
 
   function renderLoading() {
     cancelNumberFrame();
+    clearLevelEffect();
     region.setAttribute("aria-busy", "true");
 
     const wrapper = make("div", "loading-result");
@@ -187,6 +222,7 @@
 
   function renderResults(data, displayQuery) {
     cancelNumberFrame();
+    clearLevelEffect();
     const results = Array.isArray(data.results) ? data.results : [];
     const total = Number.isFinite(data.total) ? data.total : results.length;
     const normalizedQuery = displayQuery.toLowerCase();
@@ -219,6 +255,7 @@
       region.replaceChildren(fragment);
       region.setAttribute("aria-busy", "false");
       startNumberReveal(built.numberNode, built.target, built.formatted);
+      applyLevelEffect(mainResult.level);
     } else {
       region.replaceChildren(buildRelated(results, total, Boolean(data.limited), false));
       region.setAttribute("aria-busy", "false");
@@ -269,6 +306,7 @@
 
   function renderError(message) {
     cancelNumberFrame();
+    clearLevelEffect();
     const box = make("div", "load-error");
     const moon = makeSticker("/assets/stickers/moon-sleepy.svg", "error-moon");
     moon.setAttribute("aria-hidden", "true");

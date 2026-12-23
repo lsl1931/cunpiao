@@ -1,6 +1,6 @@
 {
   "name": "cunpiao",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "private": true,
   "description": "存票小屋统一平台：一套后端代码 + 按站点配置打包（主站林浩铭，副站错吻）",
   "type": "module",
@@ -15,7 +15,7 @@
     "dev:lin": "node --watch scripts/start-site.mjs lin-haoming",
     "dev:cuowen": "node --watch scripts/start-site.mjs cuowen",
     "admin:set-password": "node --env-file-if-exists=.env scripts/set-admin.mjs",
-    "test": "node --test --test-concurrency=1 test/unit.test.mjs test/content.test.mjs test/cuowen-content.test.mjs test/integration.test.mjs test/cuowen-integration.test.mjs test/import.test.mjs test/migration.test.mjs test/release.test.mjs",
+    "test": "node --test --test-concurrency=1 test/unit.test.mjs test/content.test.mjs test/cuowen-content.test.mjs test/integration.test.mjs test/cuowen-integration.test.mjs test/import.test.mjs test/migration.test.mjs test/effects.test.mjs test/release.test.mjs",
     "test:release": "node --test test/release.test.mjs",
     "test:ui": "node scripts/run-ui-checks.mjs lin-haoming",
     "test:ui:cuowen": "node scripts/run-ui-checks.mjs cuowen",

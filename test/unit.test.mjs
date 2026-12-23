@@ -13,12 +13,17 @@ import {
 import { loadConfig } from "../src/config.mjs";
 import { isLoopbackAddress } from "../src/app.mjs";
 import {
+  DEFAULT_RECORD_LEVEL,
+  EFFECT_LEVELS,
+  MAX_EFFECT_GIF_BYTES,
   MAX_NAME_LENGTH,
   MAX_NUMBER,
   MAX_PAYMENT_IMAGE_BYTES,
   MAX_PRICE_NOTE_LENGTH,
   MAX_PRICE_NAME_LENGTH,
   MAX_PRICE_TEXT_LENGTH,
+  RECORD_LEVELS,
+  decodeLevelEffect,
   decodePaymentImage,
   nameKey,
   normalizeName,
@@ -27,6 +32,7 @@ import {
   parseOptionalNumber,
   parseSignedNumber,
   validateDetail,
+  validateLevel,
   validateName,
   validatePriceItemInput,
   validateRecordInput,
@@ -70,8 +76,16 @@ test("数字校验：非负整数、千位分隔与超大数字", () => {
 test("记录输入的合并校验", () => {
   assert.deepEqual(validateRecordInput({ name: " 阿木 ", number: "1,200" }), {
     ok: true,
-    value: { name: "阿木", number: 1200 },
+    value: { name: "阿木", number: 1200, level: 1 },
   });
+  assert.deepEqual(validateRecordInput({ name: " 阿木 ", number: "1,200", level: "2" }), {
+    ok: true,
+    value: { name: "阿木", number: 1200, level: 2 },
+  });
+  assert.deepEqual(validateRecordInput({ name: "阿木", number: 1 }, "simple", { defaultLevel: 2 }).value.level, 2);
+  const badLevel = validateRecordInput({ name: "阿木", number: 1, level: 3 });
+  assert.equal(badLevel.ok, false);
+  assert.match(badLevel.errors.level, /1 级或 2 级/u);
   const bad = validateRecordInput({ name: "", number: "-1" });
   assert.equal(bad.ok, false);
   assert.ok(bad.errors.name);
@@ -265,17 +279,65 @@ test("副站错吻扩展模式：有符号数字、可空数字、标签与附�
 
   assert.deepEqual(validateRecordInput({ name: " 阿木 ", number: "1,200" }, "extended"), {
     ok: true,
-    value: { name: "阿木", number: 1200, tag: "", detail: "" },
+    value: { name: "阿木", number: 1200, tag: "", detail: "", level: 1 },
   });
   assert.deepEqual(
     validateRecordInput({ name: "测试星⭐", number: "", tag: "", detail: "插队 11 次（限）" }, "extended"),
-    { ok: true, value: { name: "测试星⭐", number: null, tag: "", detail: "插队 11 次（限）" } },
+    { ok: true, value: { name: "测试星⭐", number: null, tag: "", detail: "插队 11 次（限）", level: 1 } },
+  );
+  assert.equal(
+    validateRecordInput({ name: "测试星⭐", number: "", tag: "", detail: "状态" }, "extended", { defaultLevel: 2 }).value.level,
+    2,
   );
   assert.equal(validateRecordInput({ name: "无票无注", number: "" }, "extended").errors.detail, "没有存票数字时，请填写备注或状态，例如：插/反（1）。");
   // 同一输入在主站模式下应被拒绝负数，在副站模式下允许。
   assert.equal(validateRecordInput({ name: "小橙", number: -250 }, "simple").ok, false);
   assert.equal(validateRecordInput({ name: "小橙", number: -250 }, "extended").ok, true);
   assert.throws(() => validateRecordInput({ name: "甲", number: 1 }, "unknown-mode"));
+});
+
+test("展示等级：默认普通 1 级、可选 2 级，拒绝非法等级", () => {
+  assert.deepEqual(RECORD_LEVELS, [1, 2]);
+  assert.deepEqual(EFFECT_LEVELS, [2]);
+  assert.equal(DEFAULT_RECORD_LEVEL, 1);
+  assert.deepEqual(validateLevel(undefined), { ok: true, value: 1 });
+  assert.deepEqual(validateLevel("", 2), { ok: true, value: 2 });
+  assert.deepEqual(validateLevel(1), { ok: true, value: 1 });
+  assert.deepEqual(validateLevel("2"), { ok: true, value: 2 });
+  for (const invalid of [0, 3, -1, 1.5, "3", "abc", null, true, {}, []]) {
+    if (invalid === null) {
+      assert.deepEqual(validateLevel(invalid, 2), { ok: true, value: 2 });
+    } else {
+      assert.equal(validateLevel(invalid).ok, false, `应拒绝等级: ${String(invalid)}`);
+    }
+  }
+});
+
+test("等级特效 GIF：识别真实 GIF87a/GIF89a、保留字节并拒绝伪装与超限文件", () => {
+  const gif89 = Buffer.concat([Buffer.from("GIF89a", "ascii"), Buffer.from("2d-animation-bytes")]);
+  const decoded89 = decodeLevelEffect(`data:image/gif;base64,${gif89.toString("base64")}`);
+  assert.equal(decoded89.ok, true);
+  assert.equal(decoded89.value.mime, "image/gif");
+  assert.equal(decoded89.value.byteSize, gif89.length);
+  assert.deepEqual(decoded89.value.image, gif89);
+  assert.equal(decoded89.value.sha256, createHash("sha256").update(gif89).digest("hex"));
+
+  const gif87 = Buffer.concat([Buffer.from("GIF87a", "ascii"), Buffer.from("old-gif")]);
+  assert.equal(decodeLevelEffect(`data:image/gif;base64,${gif87.toString("base64")}`).ok, true);
+
+  const pngAsGif = `data:image/gif;base64,${Buffer.from("89504e470d0a1a0a", "hex").toString("base64")}`;
+  assert.equal(decodeLevelEffect(pngAsGif).ok, false);
+  assert.equal(decodeLevelEffect("data:image/png;base64,AAAA").ok, false);
+  assert.equal(decodeLevelEffect("data:image/gif;base64,AAAA").ok, false);
+  assert.equal(decodeLevelEffect("data:image/gif;base64,").ok, false);
+  assert.deepEqual(decodeLevelEffect(""), { ok: false, error: "请选择 GIF 特效文件。" });
+  assert.equal(decodeLevelEffect(null).ok, false);
+
+  const oversized = Buffer.alloc(MAX_EFFECT_GIF_BYTES + 1);
+  Buffer.from("GIF89a", "ascii").copy(oversized, 0);
+  const tooLarge = decodeLevelEffect(`data:image/gif;base64,${oversized.toString("base64")}`);
+  assert.equal(tooLarge.ok, false);
+  assert.match(tooLarge.error, /10MB/u);
 });
 
 test("站点配置：默认主站林浩铭，错吻副站自动切换端口、字段模式与前端目录", () => {

@@ -145,16 +145,16 @@ test("存票平台集成：公开查询、权限、增删改查与输入校验",
     assert.equal(related.json.total, 2);
     assert.equal(related.json.limited, false);
     assert.deepEqual(related.json.results, [
-      { name: "林晓", number: 1200 },
-      { name: "林晓风", number: 0 },
+      { name: "林晓", number: 1200, level: 1 },
+      { name: "林晓风", number: 0, level: 1 },
     ]);
-    assert.deepEqual(Object.keys(related.json.results[0]).sort(), ["name", "number"]);
+    assert.deepEqual(Object.keys(related.json.results[0]).sort(), ["level", "name", "number"]);
 
     const caseInsensitive = await request("/api/search?q=%20ALICE%20");
-    assert.deepEqual(caseInsensitive.json.results, [{ name: "Alice", number: 1500 }]);
+    assert.deepEqual(caseInsensitive.json.results, [{ name: "Alice", number: 1500, level: 1 }]);
 
     const oneCharacter = await request(`/api/search?q=${encodeURIComponent("木")}`);
-    assert.deepEqual(oneCharacter.json.results, [{ name: "阿木", number: 7 }]);
+    assert.deepEqual(oneCharacter.json.results, [{ name: "阿木", number: 7, level: 1 }]);
 
     for (const literal of ["%", "_", "' OR 1=1 --"]) {
       const result = await request(`/api/search?q=${encodeURIComponent(literal)}`);
@@ -242,7 +242,7 @@ test("存票平台集成：公开查询、权限、增删改查与输入校验",
     assert.equal(first.json.items.length, 20);
     assert.equal("passwordHash" in first.json.items[0], false);
     assert.equal("nameKey" in first.json.items[0], false);
-    assert.deepEqual(Object.keys(first.json.items[0]).sort(), ["createdAt", "id", "name", "number", "updatedAt"]);
+    assert.deepEqual(Object.keys(first.json.items[0]).sort(), ["createdAt", "id", "level", "name", "number", "updatedAt"]);
 
     const second = await request("/api/admin/records?page=2", { cookie });
     assert.equal(second.status, 200);
@@ -327,7 +327,7 @@ test("存票平台集成：公开查询、权限、增删改查与输入校验",
     assert.ok(Number.isInteger(newId));
 
     const found = await request(`/api/search?q=${encodeURIComponent("新 朋友")}`);
-    assert.deepEqual(found.json.results, [{ name: "新 朋友", number: 1234 }]);
+    assert.deepEqual(found.json.results, [{ name: "新 朋友", number: 1234, level: 1 }]);
 
     const duplicate = await request("/api/admin/records", {
       method: "POST",
@@ -361,7 +361,7 @@ test("存票平台集成：公开查询、权限、增删改查与输入校验",
     const oldName = await request(`/api/search?q=${encodeURIComponent("新 朋友")}`);
     assert.equal(oldName.json.total, 0);
     const newName = await request(`/api/search?q=${encodeURIComponent("新朋友甲")}`);
-    assert.deepEqual(newName.json.results, [{ name: "新朋友甲", number: 2000 }]);
+    assert.deepEqual(newName.json.results, [{ name: "新朋友甲", number: 2000, level: 1 }]);
 
     const duplicateEdit = await request(`/api/admin/records/${newId}`, {
       method: "PUT",

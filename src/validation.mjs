@@ -8,6 +8,10 @@ export const MAX_PRICE_NAME_LENGTH = 40;
 export const MAX_PRICE_TEXT_LENGTH = 30;
 export const MAX_PRICE_NOTE_LENGTH = 80;
 export const MAX_PAYMENT_IMAGE_BYTES = 3 * 1024 * 1024;
+export const RECORD_LEVELS = Object.freeze([1, 2]);
+export const DEFAULT_RECORD_LEVEL = 1;
+export const EFFECT_LEVELS = Object.freeze([2]);
+export const MAX_EFFECT_GIF_BYTES = 10 * 1024 * 1024;
 
 /**
  * Display form of a name: Unicode NFC, outer whitespace removed, inner
@@ -140,15 +144,42 @@ export function validateDetail(value) {
 }
 
 /**
- * 统一记录输入校验，按站点字段模式分流：
- * - simple（默认，主站林浩铭）：姓名 + 必填非负整数，返回 { name, number }。
- * - extended（副站错吻）：姓名 + 可空有符号数字 + 标签 + 附注（无数字时附注必填）。
+ * 展示等级：1 级普通（默认，无特效）；2 级带特效动画。
+ * 缺省/空串取 fallback（新建默认 1、编辑默认沿用当前等级），其余只接受 1 或 2。
  */
-export function validateRecordInput(payload, mode = "simple") {
+export function validateLevel(value, fallback = DEFAULT_RECORD_LEVEL) {
+  if (!RECORD_LEVELS.includes(fallback)) {
+    throw new Error(`未知默认等级：${fallback}`);
+  }
+  if (value === undefined || value === null || value === "") {
+    return { ok: true, value: fallback };
+  }
+  let parsed;
+  if (typeof value === "number") {
+    parsed = value;
+  } else if (typeof value === "string" && /^[12]$/u.test(value.trim())) {
+    parsed = Number(value.trim());
+  } else {
+    return { ok: false, error: "等级只能是 1 级或 2 级。" };
+  }
+  if (!RECORD_LEVELS.includes(parsed)) {
+    return { ok: false, error: "等级只能是 1 级或 2 级。" };
+  }
+  return { ok: true, value: parsed };
+}
+
+/**
+ * 统一记录输入校验，按站点字段模式分流：
+ * - simple（默认，主站林浩铭）：姓名 + 必填非负整数，返回 { name, number, level }。
+ * - extended（副站错吻）：姓名 + 可空有符号数字 + 标签 + 附注（无数字时附注必填），返回含 level。
+ * options.defaultLevel 用于编辑时：请求未带 level 则保留原等级。
+ */
+export function validateRecordInput(payload, mode = "simple", options = {}) {
   const source = payload && typeof payload === "object" && !Array.isArray(payload)
     ? payload
     : {};
   const name = validateName(source.name);
+  const level = validateLevel(source.level, options?.defaultLevel ?? DEFAULT_RECORD_LEVEL);
 
   if (mode === "extended") {
     const number = parseOptionalNumber(source.number);
@@ -159,6 +190,7 @@ export function validateRecordInput(payload, mode = "simple") {
     if (!number.ok) errors.number = number.error;
     if (!tag.ok) errors.tag = tag.error;
     if (!detail.ok) errors.detail = detail.error;
+    if (!level.ok) errors.level = level.error;
     if (number.ok && detail.ok && number.value === null && detail.value === "") {
       errors.detail = "没有存票数字时，请填写备注或状态，例如：插/反（1）。";
     }
@@ -170,6 +202,7 @@ export function validateRecordInput(payload, mode = "simple") {
         number: number.value,
         tag: tag.value,
         detail: detail.value,
+        level: level.value,
       },
     };
   }
@@ -181,8 +214,9 @@ export function validateRecordInput(payload, mode = "simple") {
   const errors = {};
   if (!name.ok) errors.name = name.error;
   if (!number.ok) errors.number = number.error;
+  if (!level.ok) errors.level = level.error;
   if (Object.keys(errors).length > 0) return { ok: false, errors };
-  return { ok: true, value: { name: name.value, number: number.value } };
+  return { ok: true, value: { name: name.value, number: number.value, level: level.value } };
 }
 
 export function validatePriceItemInput(payload) {
@@ -260,6 +294,50 @@ export function decodePaymentImage(dataUrl) {
     ok: true,
     value: {
       mime: detectedMime,
+      image,
+      byteSize: image.length,
+      sha256: createHash("sha256").update(image).digest("hex"),
+    },
+  };
+}
+
+function detectGifMime(bytes) {
+  if (bytes.length < 6) return null;
+  const signature = bytes.subarray(0, 6).toString("ascii");
+  return signature === "GIF87a" || signature === "GIF89a" ? "image/gif" : null;
+}
+
+/**
+ * 解析后台等级特效的 GIF 上传（Data URL）。只接受真实 GIF 字节，
+ * 保留原始动图字节不做重编码；1 级无特效，仅 2 级可上传。
+ */
+export function decodeLevelEffect(dataUrl) {
+  if (typeof dataUrl !== "string" || dataUrl.length === 0) {
+    return { ok: false, error: "请选择 GIF 特效文件。" };
+  }
+  const match = dataUrl.match(/^data:image\/gif;base64,([A-Za-z0-9+/]+={0,2})$/u);
+  if (!match) {
+    return { ok: false, error: "只支持 GIF 动图文件，最大 10MB。" };
+  }
+  const base64 = match[1];
+  if (base64.length % 4 !== 0) {
+    return { ok: false, error: "文件内容不完整，请重新选择。" };
+  }
+  const image = Buffer.from(base64, "base64");
+  if (image.length === 0) {
+    return { ok: false, error: "文件内容为空，请重新选择。" };
+  }
+  if (image.length > MAX_EFFECT_GIF_BYTES) {
+    return { ok: false, error: "GIF 特效文件不能超过 10MB。" };
+  }
+  const mime = detectGifMime(image);
+  if (!mime) {
+    return { ok: false, error: "文件内容不是有效的 GIF 动图，请选择真实的 GIF 文件。" };
+  }
+  return {
+    ok: true,
+    value: {
+      mime,
       image,
       byteSize: image.length,
       sha256: createHash("sha256").update(image).digest("hex"),

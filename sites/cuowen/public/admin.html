@@ -58,6 +58,9 @@
         <a class="admin-tab" href="/admin/content">
           价目与收款
         </a>
+        <a class="admin-tab" href="/admin/effects">
+          等级特效
+        </a>
       </nav>
 
       <header class="page-head">
@@ -182,6 +185,16 @@
               <textarea id="record-detail" name="detail" rows="3" maxlength="160" autocomplete="off" spellcheck="false" placeholder="例如：插/反（1）、星限 0 · 会员限 0、折 250" aria-describedby="record-detail-help record-detail-error"></textarea>
               <p class="field-help" id="record-detail-help">保留其他票项或状态次数，最多 160 个字。没有数字时这里必须填写。</p>
               <p class="field-error" id="record-detail-error" role="alert" hidden></p>
+            </div>
+
+            <div class="form-field" id="record-level-field">
+              <label for="record-level">展示等级</label>
+              <select id="record-level" name="level" aria-describedby="record-level-help record-level-error">
+                <option value="1">1 级 · 普通（无特效）</option>
+                <option value="2">2 级 · 带特效</option>
+              </select>
+              <p class="field-help" id="record-level-help">1 级普通无特效；2 级命中时播放「等级特效」的 GIF，与姓名里的等级后缀无关。</p>
+              <p class="field-error" id="record-level-error" role="alert" hidden></p>
             </div>
 
             <p class="form-general-error" id="record-form-error" role="alert" hidden></p>

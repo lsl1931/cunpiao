@@ -185,7 +185,7 @@ function main() {
       if (!Array.isArray(list)) throw new Error(`--seed-from 文件缺少 records 数组：${seedSource}`);
       const validated = list.map((item, index) => {
         const checked = validateRecordInput(
-          { name: item.name, number: item.number, tag: item.tag, detail: item.detail },
+          { name: item.name, number: item.number, tag: item.tag, detail: item.detail, level: item.level },
           profile.recordMode,
         );
         if (!checked.ok) {

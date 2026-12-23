@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#202962">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="csrf-token" content="{{CSRF_TOKEN}}">
+    <meta name="admin-username" content="{{USERNAME}}">
+    <meta name="effects-buddy" content="/assets/stickers/xiaoba-avatar.webp">
+    <title>等级特效 · 林浩铭的存票小屋</title>
+    <link rel="icon" href="/favicon.png" type="image/png">
+    <link rel="preload" href="/assets/vendor/fonts/fredoka/files/fredoka-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/assets/vendor/fonts/noto-sans-sc-400/fonts.css">
+    <link rel="stylesheet" href="/assets/vendor/fonts/noto-sans-sc-600/fonts.css">
+    <link rel="stylesheet" href="/assets/vendor/fonts/zcool-kuaile-400/fonts.css">
+    <link rel="stylesheet" href="/assets/vendor/fonts/fredoka/fonts.css">
+    <link rel="stylesheet" href="/assets/base.css">
+    <link rel="stylesheet" href="/assets/admin.css">
+    <link rel="stylesheet" href="/assets/admin-content.css">
+    <link rel="stylesheet" href="/assets/admin-effects.css">
+    <script src="/assets/admin-effects.js" defer></script>
+  </head>
+  <body class="admin-page admin-effects-page">
+    <a class="skip-link" href="#admin-main">跳到等级特效管理</a>
+
+    <header class="admin-header">
+      <div class="admin-header-inner">
+        <a class="admin-brand admin-brand--header" href="/admin" aria-label="林浩铭的存票小屋 管理后台">
+          <span class="admin-brand-mark"><img src="/assets/stickers/xiaoba-avatar.webp" alt=""></span>
+          <span class="admin-brand-name">林浩铭<span>的存票小屋</span></span>
+          <span class="admin-brand-divider" aria-hidden="true"></span>
+          <span class="admin-brand-section">管理后台</span>
+        </a>
+
+        <div class="admin-header-actions">
+          <a class="header-link" href="/" target="_blank" rel="noopener">
+            打开查询页
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6.2 3.2h6.6v6.6M12.4 3.6 3.6 12.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </a>
+          <span class="admin-user">已登录：<strong id="admin-username">{{USERNAME}}</strong></span>
+          <button class="logout-button" id="logout-button" type="button">退出登录</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="admin-main" id="admin-main">
+      <nav class="admin-tabs" aria-label="管理后台功能">
+        <a class="admin-tab" href="/admin">
+          票数记录簿
+        </a>
+        <a class="admin-tab" href="/admin/content">
+          价目与收款
+        </a>
+        <a class="admin-tab admin-tab--current" href="/admin/effects" aria-current="page">
+          等级特效
+        </a>
+      </nav>
+
+      <header class="page-head content-page-head">
+        <div class="page-head-copy">
+          <p class="page-kicker"><span aria-hidden="true">✦</span> 管理员的小基地 · 特效</p>
+          <h1>等级特效</h1>
+          <p>给不同展示等级准备查询动画。1 级普通显示、没有特效；2 级在粉丝查询命中主票签时播放这里上传的 GIF。</p>
+        </div>
+      </header>
+
+      <div class="effects-layout">
+        <section class="content-panel effects-panel" id="effect-level-1-panel" aria-labelledby="effect-level-1-heading">
+          <header class="content-panel-head">
+            <div>
+              <p class="content-panel-kicker">默认等级</p>
+              <h2 id="effect-level-1-heading">1 级 · 普通（无特效）</h2>
+              <p class="content-panel-desc">1 级是所有人默认的普通展示，查询命中时只显示原来的票签，不播放动画。</p>
+            </div>
+            <span class="content-count">固定无特效</span>
+          </header>
+          <div class="effect-static-note" role="note">
+            <img class="effect-static-mark" src="/assets/stickers/xiaoba-avatar.webp" alt="">
+            <div>
+              <strong>无需上传，也不能设置动画</strong>
+              <p>1 级保持轻快的普通票签。想把谁升级为带特效，请在「票数记录簿」编辑该记录，把「展示等级」选为 2 级。</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="content-panel effects-panel" id="effect-level-2-panel" aria-labelledby="effect-level-2-heading">
+          <header class="content-panel-head">
+            <div>
+              <p class="content-panel-kicker">动图特效</p>
+              <h2 id="effect-level-2-heading">2 级 · 带特效</h2>
+              <p class="content-panel-desc">上传一张 GIF 动图。等级为 2 级的人被查询命中并显示主票签时，会在页面背景播放这段动画；1 级与多结果列表不播放。</p>
+            </div>
+            <span class="content-count" id="effect-2-count" aria-live="polite">读取中</span>
+          </header>
+          <div class="effect-admin-card" id="effect-2-card" data-level="2" aria-busy="true">
+            <div class="content-state content-state--loading">
+              <img src="/assets/stickers/xiaoba-avatar.webp" alt="">
+              <strong>正在读取 2 级特效…</strong>
+              <p>马上就好。</p>
+            </div>
+          </div>
+          <p class="effect-tip">只支持 GIF 动图（GIF87a / GIF89a），单个文件不超过 10MB；建议使用透明背景或与页面色调融合的动画。原图完整保存、不重新压缩。</p>
+          <input class="sr-only" id="effect-file-2" type="file" accept="image/gif,.gif" tabindex="-1" aria-hidden="true">
+        </section>
+      </div>
+    </main>
+
+    <dialog class="dialog content-dialog" id="effect-upload-dialog" aria-labelledby="effect-upload-dialog-title">
+      <div class="dialog-paper content-dialog-paper effect-dialog-paper">
+        <header class="dialog-head">
+          <div>
+            <p class="dialog-kicker">等级特效上传</p>
+            <h2 id="effect-upload-dialog-title">使用这个 GIF 作为 2 级特效？</h2>
+          </div>
+          <button class="dialog-close" id="effect-upload-close" type="button" aria-label="关闭特效预览窗口">
+            <svg viewBox="0 0 18 18" aria-hidden="true"><path d="m4 4 10 10m0-10L4 14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+          </button>
+        </header>
+        <div class="dialog-body">
+          <div class="effect-upload-preview">
+            <img id="effect-upload-preview" alt="待上传的 2 级特效预览">
+          </div>
+          <p class="effect-upload-file" id="effect-upload-file-info"></p>
+          <p class="field-help effect-upload-help">确认后，2 级人员被查询命中并显示主票签时，会在页面背景播放这段动画。原图会完整保存，不重新压缩。</p>
+          <p class="form-general-error" id="effect-upload-error" role="alert" hidden></p>
+        </div>
+        <footer class="dialog-actions">
+          <button class="btn btn--ghost" id="effect-upload-cancel" type="button">取消</button>
+          <button class="btn btn--primary" id="effect-upload-confirm" type="button">
+            <span class="upload-label">确认上传</span>
+            <span class="btn-spinner" aria-hidden="true"></span>
+          </button>
+        </footer>
+      </div>
+    </dialog>
+
+    <dialog class="dialog content-dialog" id="effect-delete-dialog" aria-labelledby="effect-delete-dialog-title">
+      <div class="dialog-paper content-dialog-paper effect-dialog-paper">
+        <header class="dialog-head">
+          <div>
+            <p class="dialog-kicker dialog-kicker--danger">移除确认</p>
+            <h2 id="effect-delete-dialog-title">要删除 2 级特效吗？</h2>
+          </div>
+          <button class="dialog-close" id="effect-delete-close" type="button" aria-label="关闭删除特效确认窗口">
+            <svg viewBox="0 0 18 18" aria-hidden="true"><path d="m4 4 10 10m0-10L4 14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+          </button>
+        </header>
+        <div class="dialog-body">
+          <p class="confirm-copy">删除后，等级为 2 级的人查询时只会显示普通票签，直到你重新上传 GIF。记录里的 2 级设置不会被改动。</p>
+          <p class="form-general-error" id="effect-delete-error" role="alert" hidden></p>
+        </div>
+        <footer class="dialog-actions">
+          <button class="btn btn--ghost" id="effect-delete-cancel" type="button">先不删除</button>
+          <button class="btn btn--danger" id="effect-delete-confirm" type="button">
+            <span class="delete-label">确认删除</span>
+            <span class="btn-spinner" aria-hidden="true"></span>
+          </button>
+        </footer>
+      </div>
+    </dialog>
+
+    <div class="toast-region" id="toast-region" role="status" aria-live="polite" aria-atomic="true"></div>
+  </body>
+</html>
