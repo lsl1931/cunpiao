@@ -1,6 +1,6 @@
 {
   "name": "cunpiao",
-  "version": "3.2.0",
+  "version": "3.2.1",
   "private": true,
   "description": "存票小屋统一平台：一套后端代码 + 按站点配置打包（主站林浩铭，副站错吻）",
   "type": "module",

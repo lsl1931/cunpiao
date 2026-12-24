@@ -15,7 +15,7 @@ export default {
   recordMode: "simple",
   recordModeLabel: "纯数字模式：姓名 + 非负整数（必填，不支持负数和空数字；不展示标签/附注）",
 
-  releaseVersion: "1.3.0",
+  releaseVersion: "1.3.1",
   imageName: "cunpiao-lin-haoming",
   localPort: 3101,
   prodPort: 3000,
